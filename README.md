@@ -1,179 +1,413 @@
-﻿# RanaImageTool
+# RanaImageTool
 
 [![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/hluica/RanaImageTool)](https://github.com/hluica/RanaImageTool/releases/latest)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/hluica/RanaImageTool)
 
-RanaImageTool 是一个基于 .NET 10 的命令行工具，用于处理图片文件。它支持以下功能：
+RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录、在 JPEG/WebP 与 PNG 之间转换，以及编辑 JPEG/PNG 的 PPI 元数据。5.0.0 只接受标准静态图片，并对输出冲突、事务回滚、分辨率来源和内存预算提供明确契约。
 
-- **扫描目录并计数图片文件**
-- **将 WebP 文件转换为 PNG 文件**
-- **将 JPEG 文件转换为 PNG 文件**
-- **为 JPEG/PNG 文件设置 PPI**
+> [!IMPORTANT]
+> Windows 与 Linux 是发布门禁平台；macOS 不在必需 CI 检查中。发布包只通过 GitHub Release 提供，不发布到 NuGet.org。
 
 ## 功能概览
 
-### 1. 扫描图片文件
-通过 `scan` 命令扫描指定目录，统计 JPEG、PNG 和 WebP 文件的数量。
+- `scan`：按扩展名只读统计目录中的 JPEG、PNG、WebP 文件，并单独报告不可读、隐藏和符号链接项。
+- `webp`：把静态 WebP 转换为静态 PNG，成功提交后删除源文件。
+- `convert`：把静态 JPEG 转换为静态 PNG，成功提交后删除源文件。
+- `setppi`：修改 JPEG/PNG 的 PPI 元数据，不重编码像素；可按固定值或按显示宽度线性计算。
 
-### 2. WebP 转换为 PNG
-通过 `webp` 命令将 WebP 文件转换为 PNG 文件，并删除原始文件。
+## 系统要求
 
-### 3. JPEG 转换为 PNG
-通过 `trans` 命令将 JPEG 文件转换为 PNG 文件，并删除原始文件。
-
-### 4. 设置 PPI
-通过 `setppi` 命令为 JPEG 和 PNG 文件设置 PPI（像素每英寸）。支持两种模式：
-- **固定值模式**：将所有文件的 PPI 设置为指定的固定值。在未指定PPI时，默认为 144。
-- **线性模式**：根据图像的宽度计算 PPI。关系满足 $PPI = \mathrm{trunc} \left( Width / 10 \right)$ ，其中 $\mathrm{trunc}$ 是截断函数，表示向零取整。在未指定具体模式时，默认为此模式。
-- 在设置 PPI 模式下，文件的编码格式一般不会改变，除非：
-  - 图片编码格式与扩展名所暗示的不同时，该图片将被转换格式。
-  - 非 JPEG 编码的图片将会被转换为 PNG 编码，扩展名亦将被纠正为 .png。
-  - JPEG 编码的图片扩展名将被规范为 .jpg。
-
-> [!note]
-> 
-> **平台差异功能**
-> 
-> 在 Windows 平台上，本程序的进度条组件将可以跟随系统主题色而改变自身的颜色。
-
-> [!Warning]
-> 
-> 程序的内存占用与逻辑处理器数量有关，因为并行处理的线程数量取决于逻辑处理器的个数。
-> 
-> 目前的程序设定，图片格式为 JPEG 或 PNG 时，将通过直接编辑图片二进制文件流实现 PPI 编辑，而不触发重新编码；对其他格式的图片，将尝试在重新编码为 PNG 的同时编辑其元数据。
-> 
-> 若您的设备有较多处理器，且您需要在设置 PPI 时大量选用重编码路径（即，待处理的图片编码既不是 JPEG 也不是 PNG），则可能导致内存占用大幅增加。
-> 
-> 这是因为图片重编码需要大量额外的内存存储中间数据。
+- 运行：.NET 10 运行时（工具目标框架为 `net10.0`）。
+- 构建：.NET SDK 10.0.404，由仓库根目录的 `global.json` 固定；`rollForward` 为 `disable`。
+- 门禁平台：Windows、Linux。macOS 不作为必需检查。
+- 第三方许可证：Release 构建和打包需要仓库中的 `sixlabors.lic`，该文件不得打包进分发包。
 
 ## 安装
 
-RanaImageTool 是一个 .NET 全局工具。获取软件包 `.nupkg` 文件后，可以通过以下命令安装：
-```powershell
-dotnet tool install RanaImageTool --global --add-source <Source_Path> [--version <Version>]
-```
-其中 `<Source_Path>` 是包含 `.nupkg` 文件的目录路径（允许使用相对路径）；`<Version>` 是 `.nupkg` 文件名中列出的版本，当 `<Source_Path>` 目录内只有一个 `.nupkg` 文件时可以省略。
+### 从 GitHub Release 安装
 
-获取 `.nupkg` 文件的方法：您可以从 Release 页面下载，或者手动构建：
-- 安装 .NET SDK；
-- Clone 存储库，进入仓库根目录；
-- 执行 `dotnet pack` 指令。
-- 生成的`.nupkg` 文件将存储在仓库的 `/nupkg` 目录下。
+1. 从 [GitHub Releases](https://github.com/hluica/RanaImageTool/releases) 下载 `RanaImageTool.5.0.0.nupkg` 与 `RanaImageTool.5.0.0.nupkg.sha256`。
+2. 在下载目录校验 SHA-256：`sha256sum -c RanaImageTool.5.0.0.nupkg.sha256`（Linux）或 `shasum -a 256 -c RanaImageTool.5.0.0.nupkg.sha256`（macOS/兼容环境）。
+3. 安装并检查版本：
 
-## 使用方法
-
-### 基本命令
-
-```powershell
-RanaImageTool [command] [options]
+```bash
+dotnet tool install --global RanaImageTool --add-source <下载目录> --version 5.0.0
+RanaImageTool --version
 ```
 
-### 可用命令
+有 Git 提交信息的构建应输出 `5.0.0+<40 位小写提交哈希>`。
 
-| 命令      | 描述                                          |
-| --------- | --------------------------------------------- |
-| `webp`    | 将 WebP 文件转换为 PNG 文件，并删除原始文件。 |
-| `setppi`  | 为 JPEG/PNG 文件设置 PPI。                    |
-| `convert` | 将 JPEG 文件转换为 PNG 文件，并删除原始文件。 |
-| `scan`    | 扫描目录并计数图片文件。                      |
+### 从源码构建
 
-### 参数
-
-- 公共参数
-  - `-p|--path <PATH>` : 指定要处理的目录路径。当未传入此参数时，默认为当前工作目录。
-- `setppi` 命令特有参数
-  - `--val [VALUE]` : 指定固定的 PPI 值。不传入具体值时，默认值为 144。
-  - `--linear` : 启用线性模式，根据图像宽度计算 PPI。不传入任何参数时，将启用此模式。
-
-### 示例
-
-#### 扫描图片文件
-
-```powershell
-RanaImageTool scan -p "C:\Images"
+```bash
+dotnet restore RanaImageTool.slnx --locked-mode
+dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
+dotnet pack RanaImageTool.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
+dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.0.0
 ```
 
-示例输出（不包括所有样式）：
+本地生成的 `nupkg/` 不参与发布；发布包由 CI 从干净 checkout 构建。
 
-```
-[INFO] Scanning: C:\Images
+## 命令与选项
 
-  Format   Count
-──────────────────
-  JPEG       824
-  PNG        156
-  WebP      2225
-──────────────────
-  Total     3205
+```text
+RanaImageTool <command> [options]
+RanaImageTool --help | -h
+RanaImageTool --version | -v
 ```
 
-#### 将 WebP 转换为 PNG
+命令名和选项严格区分大小写。长选项支持 `--name value` 与 `--name=value`，短选项支持 `-p value` 与 `-p=value`。未知命令、未知选项、多余位置参数、缺少值、非法取值、互斥选项同时出现均返回退出码 2，且不扫描文件、不创建目录或文件。`-v` 只表示版本，不是 verbose；help/version 返回 0。
 
-```powershell
-RanaImageTool webp -p "C:\Images"
+### 批处理命令的公共选项
+
+适用于 `webp`、`convert`、`setppi`：
+
+| 选项 | 默认值 | 规则 |
+| --- | --- | --- |
+| `-p, --path <PATH>` | 当前工作目录 | 必须存在且可读的目录；根目录本身是符号链接或目录联接时解析到目标。递归处理子目录。 |
+| `--on-conflict <MODE>` | `fail` | 只接受小写 `fail`、`rename`、`overwrite`；详见“输出冲突与命名”。 |
+| `--memory-budget <INT>` | `1024` | 单位 MiB，范围 64–16384（含端点）；详见“内存预算与并发”。 |
+| `--include-hidden` | 关闭 | 纳入 Hidden/System 文件与目录；根内符号链接和目录联接始终跳过。 |
+| `--verbose` | 关闭 | 在 stderr 输出逐项进度、最终目标和内部异常的完整堆栈（仅未预期内部异常）。 |
+| `--quiet` | 关闭 | 抑制 stdout 的 INFO/SUCCESS/进度和 stderr 的 WARNING；不抑制错误、失败项、部分成功、取消信息、已提交路径和 scan 表格。 |
+
+`--verbose` 与 `--quiet` 互斥，同时出现返回 2。`--on-conflict` 与 `--memory-budget` 不被 `scan` 接受。
+
+### `webp`
+
+只选择扩展名为 `.webp` 的常规文件，输入内容必须是单帧静态 WebP，输出为静态 PNG；成功后删除源文件。实际内容不是 WebP 时该文件失败，不改扩展名、不转码为其他格式。
+
+### `convert`
+
+只选择扩展名为 `.jpg`、`.jpeg` 的常规文件，输入内容必须是静态 JPEG（基线或渐进式），输出为静态 PNG；成功后删除源文件。实际内容不是 JPEG 时该文件失败。`convert` 是唯一的 JPEG 转 PNG 命令名。
+
+### `setppi`
+
+只选择扩展名为 `.jpg`、`.jpeg`、`.png` 的常规文件，实际内容只允许静态 JPEG 或静态 PNG。
+
+| 选项 | 默认值 | 规则 |
+| --- | --- | --- |
+| `--val [PPI]` | 未指定模式时使用线性模式 | 不带数值的 `--val` 固定为 144；显式数值必须是 1–65535 的整数。显式 0、负数、小数、非数字或超出范围返回 2。 |
+| `--linear` | 与 `--val` 都未显式出现时启用 | 按定向后显示宽度计算 `min(65535, max(1, trunc(displayWidth / 10)))`。 |
+
+- `--linear` 与 `--val` 同时显式出现返回 2。
+- 显示宽度按 EXIF/eXIf Orientation 判断，5–8 交换宽高；`setppi` 不旋转、不重采样像素，并保留有效方向标签。
+- 同扩展名时原地替换，不视为冲突；目标保留原文件扩展名及大小写（`.jpg` 仍为 `.jpg`，`.jpeg` 仍为 `.jpeg`，`.png` 仍为 `.png`）。
+- 内容与扩展名错配时纠正：JPEG 使用 `.jpg`，PNG 使用 `.png`；例如 `.jpg` 中实际是 PNG 时输出 `.png` 并删除原 `.jpg`，`.png` 中实际是 JPEG 时输出 `.jpg` 并删除原 `.png`。
+- `.webp` 文件不会被 `setppi` 选中；扩展名匹配但内容为 WebP、GIF、TIFF 等时该文件失败。
+- 成功输出不重编码：JPEG 保留原 SOS 到 EOI 的压缩扫描数据，PNG 保留原 IDAT 字节。
+
+### `scan`
+
+只读扫描，不修改文件、不创建事务目录、不读取图片像素内容，也不验证内容是否与扩展名一致。
+
+| 选项 | 默认值 | 规则 |
+| --- | --- | --- |
+| `-p, --path <PATH>` | 当前工作目录 | 同公共路径规则。 |
+| `--include-hidden` | 关闭 | 纳入 Hidden/System 文件和目录；符号链接/目录联接仍跳过。 |
+| `--verbose` | 关闭 | 在 stderr 列出每个不可读文件和不可读目录的路径。 |
+| `--quiet` | 关闭 | 抑制 INFO/WARNING；表格、错误和不可读信息仍输出。 |
+
+`scan` 按扩展名统计：`.jpg`/`.jpeg` 计为 JPEG，`.png` 计为 PNG，`.webp` 计为 WebP，扩展名不区分大小写。它会尝试以只读方式打开每个匹配文件以判断可读性，随后关闭；不验证真实格式。
+
+`Count` 包含不可读文件，`Unreadable` 是其子集。不可读目录不进入格式计数。表格固定为 `Format`、`Count`、`Unreadable`，行固定为 JPEG、PNG、WebP、Total；表格之后单独输出隐藏文件/目录、符号链接/联接、不可读目录的跳过数量。示例：
+
+```text
+Format  Count  Unreadable
+JPEG    824    0
+PNG     156    0
+WebP    2225   0
+Total   3205   0
+
+Hidden files: 0
+Hidden directories: 0
+Symbolic links/junctions: 0
+Unreadable directories: 0
 ```
 
-#### 将 JPEG 转换为 PNG
+## 输出冲突与命名
 
-```powershell
-RanaImageTool convert -p "C:\Images"
+输出计划按规范化全路径的 `StringComparer.Ordinal` 排序，顺序不依赖并发完成顺序。`--on-conflict` 的固定行为：
+
+| 情形 | `fail`（默认） | `rename` | `overwrite` |
+| --- | --- | --- | --- |
+| 目标已存在且是普通文件 | 退出 1，零写入 | 使用第一个不存在的 `name (n).ext`，n 从 1 开始 | 备份旧文件后替换 |
+| 目标已存在且是符号链接/联接 | 退出 1，零写入 | 跳过该名称并尝试下一个 n | 只替换链接条目本身，不写穿链接 |
+| 目标已存在且是目录 | 退出 1，零写入 | 跳过该目录名并尝试下一个 n | 退出 1，不删除/移动目录，零写入 |
+| 批内多个输入映射同一目标 | 退出 1，零写入 | 按输入顺序为冲突项分配唯一名称 | 退出 1，零写入；overwrite 不裁决输入之间的竞争 |
+| 目标等于另一输入的源路径 | 退出 1，零写入 | 选择既不是既有路径、也不是任何输入源、也不是已计划目标的名称 | 退出 1，零写入 |
+| 目标就是本项源路径（仅同扩展名 `setppi`） | 原地写，不视为冲突 | 原地写 | 原地写 |
+
+- `rename` 后缀固定为 ` (n)`，位于主名与最终扩展名之间；n 从 1 递增，并避开现有文件、目录、链接、全部输入源和已分配目标。
+- `fail` 与 `overwrite` 的批内冲突、目标-源交叉和 overwrite 目标是目录的情况在任何处理/写入前判定；冲突时整批零写入并退出 1。
+- 提交阶段开始前会再次对整批目标复检：`fail` 发现新出现的目标，或 `overwrite` 发现新出现的目标目录，会使整批不产生最终变更并退出 1；`rename` 会按规则重新选择不冲突名称。
+- 程序按文件系统语义判断路径身份，不使用大小写不敏感字符串比较替代文件身份判断；大小写敏感卷保留大小写不同路径的差异。
+- 输出与源文件位于同一目录，只使用同目录内的重命名提交。
+- 不提供 `--on-conflict` 之外的覆盖快捷选项。
+
+## 输出事务、失败与恢复
+
+每个有待提交输出的目录会在暂存开始时创建私有目录 `.rana-image-tool-txn-<32 位随机十六进制>`。输出先写入事务目录中的暂存文件，完整写入、刷新到磁盘（`Flush(true)`）并通过完整校验后才进入提交阶段。最终路径不会出现 0 字节、截断或未识别的图片。
+
+- 暂存阶段不直接写最终路径，不使用最终目标名作临时文件。
+- 提交阶段按输入顺序逐项执行：备份既有目标（overwrite 且存在时）→ 移动源到源备份 → 把暂存输出移到最终目标 → 写入 `committing` 状态并刷新 → 删除源备份 → 写入 `committed` 状态并刷新 → 删除独立目标备份。同扩展名 `setppi` 的源备份同时充当旧目标备份。
+- 删除源备份未成功（包括删除失败）时，该项按相反顺序回滚：删除刚放置的目标、恢复源备份、恢复独立目标备份、删除暂存文件；该项记为失败，最终按失败规则返回 1。
+- 源备份删除成功后不得回滚源。若清单写入或独立目标备份清理失败，记录“已提交但清理失败”、保留事务目录并在 stderr 报告，最终返回 1。
+- 已成功提交的其他项不回滚；某项异常时按项回滚后继续处理其余项。
+- 清理失败不会覆盖原本的非零错误或退出码；若原本成功的提交出现事务目录/清单/备份清理失败，最终退出码改为 1 并报告残留事务目录路径。
+- 提交阶段开始前收到 Ctrl+C 时回滚并清理暂存，不改变最终输出，返回 130。提交阶段开始后不响应取消，按提交结果返回 0 或 1，不返回 130。
+
+### 遗留事务目录的检测与人工恢复
+
+进程被强制结束、断电或系统崩溃可能留下 `.rana-image-tool-txn-*` 目录。后续任何批处理命令或 `scan` 在指定根目录下发现该目录时，会在处理前停止并报告路径、返回 1；`scan` 以不完整报告并返回 1。程序不会静默删除或把它当作成功处理。
+
+恢复前先停止该目录上的所有批处理命令，并复制事务目录作为备份。每个事务目录包含 UTF-8 JSON 文件 `manifest.json`，顶层字段包含 `version`、事务标识和 `items`；每个 item 记录 `index`、`sourcePath`、`desiredTargetPath`、`targetPath`、`stageFile`、`sourceBackupFile`、`targetBackupFile`、`state`、`isInPlace`。三个文件名（`stageFile`、`sourceBackupFile`、`targetBackupFile`）都是事务目录内的相对文件名，禁止把它们解析到事务目录之外。`state` 的取值及处理规则：
+
+1. `staged`：回滚该项。若 `sourceBackupFile` 存在且 `sourcePath` 已缺失，先把源备份移回源路径（目标路径仍被本次新输出占用时，仅在确认该输出属于本次暂存结果且未被其他程序改动后才移除）；若 `targetBackupFile` 存在且目标缺失，再把旧目标备份移回目标路径；最后删除暂存文件与空备份。
+2. `committing` 且源备份仍存在：按 `staged` 回滚。
+3. `committing` 且源备份不存在：源删除已经完成，按已提交处理；确认目标存在且属于本次输出后，清理遗留目标备份和暂存文件，保留最终目标。
+4. `committed`：保留最终目标，只清理遗留备份和暂存文件。
+5. `failed`：该项已完成逐项回滚；确认源、目标与备份状态后删除暂存与备份残留，无法确认时停止并报告。
+6. 状态缺失、字段缺失、路径无法解析、源备份和源路径同时缺失、目标路径被占用，或目标已被其他程序改动：立即停止并报告路径，不得覆盖。无法确认目标是否是本次放置的输出时，同样停止并保留现场。
+
+恢复完成并确认所有 item 已处理后，手工删除空的事务目录与 `manifest.json`，再重新运行 `scan` 或批处理命令确认没有残留事务目录。清理失败时保留事务目录和清单，先解决权限/占用问题再重试。
+
+## 静态格式与校验
+
+| 命令 | 扩展名筛选 | 允许的实际内容 | 输出 |
+| --- | --- | --- | --- |
+| `webp` | `.webp` | 单帧静态 WebP | 静态 PNG |
+| `convert` | `.jpg`、`.jpeg` | 静态 JPEG（基线或渐进式） | 静态 PNG |
+| `setppi` | `.jpg`、`.jpeg`、`.png` | 静态 JPEG 或静态 PNG | 同格式静态 JPEG/PNG |
+| `scan` | `.jpg`、`.jpeg`、`.png`、`.webp` | 只按扩展名计数，不解码 | 仅终端表格 |
+
+- 任何不在该命令允许集合中的实际内容都作为该文件的失败项，不尝试降级、转码或改用其他解码器。
+- **JPEG**：以 SOI（`FF D8`）开始，所有段长度有效且不越界，包含 SOF 与至少一个 SOS，并以 EOI（`FF D9`）作为最后两个字节。EOI 后有任何尾随数据、截断、缺少 EOI、段长度越界、多图/MPO 附加图或损坏熵流都失败。基线 JPEG 与渐进式 JPEG 均支持。
+- **PNG**：验证 8 字节签名；IHDR 必须是第一个块；每个块的长度、边界和 CRC32 必须正确；至少有一个 IDAT；IEND 必须是最后一块且之后没有尾随字节。出现 `acTL`、`fcTL`、`fdAT` 时视为 APNG 并失败。
+- **WebP**：RIFF 头声明的文件大小必须等于实际长度，文件头必须是 `RIFF....WEBP`；只能是单帧静态 WebP，出现 `ANIM`、`ANMF` 或多帧信息时失败。
+- `webp`、`convert`、`setppi` 都执行完整解码验证；`setppi` 在验证后直接从原始字节改写元数据，不重编码像素。
+- 所有输出（包括 `setppi` 的 JPEG/PNG）在提交前都通过 ImageSharp 完整解码、静态性检查和对应容器结构校验；该校验不重编码已生成的输出。
+- `webp`/`convert` 的输出必须是静态 PNG，不得生成 APNG。
+- 结构、CRC、静态性、解码、截断或尾随校验失败时，只产生失败项：不写目标、不删除源、不留下事务文件。
+
+## PPI、DPI 与方向
+
+### 写出的单一来源
+
+**JPEG（仅 `setppi`）**：只以 EXIF 作为分辨率来源。
+
+- 不存在 EXIF 时创建 EXIF。
+- 写入 `XResolution = target / 1`、`YResolution = target / 1`、`ResolutionUnit = 2`（英寸），并保留原有其他 EXIF 标签。
+- 若存在 JFIF APP0，保留 APP0 的头部和缩略图等必要字段，但把 `units` 置为 0、`Xdensity` 与 `Ydensity` 置为 1，使 JFIF 不再携带绝对 PPI；不存在 APP0 时不创建。
+- 不删除或重编码压缩扫描数据。
+
+**PNG（`setppi` 与转换输出）**：只以 pHYs 作为分辨率来源。
+
+- 删除所有旧 pHYs，紧接 IHDR 后写入一个 pHYs：`pixelsPerUnitX = pixelsPerUnitY = round(targetPpi / 0.0254)`，`unit = 1`，并重算 CRC。
+- 若存在 eXIf，删除 `XResolution`（0x011A）、`YResolution`（0x011B）和 `ResolutionUnit`（0x0128）标签，重写 eXIf 长度/CRC；没有剩余标签时删除整个 eXIf 块；不存在 eXIf 时不创建。
+- 保留 IDAT 与其他非分辨率块；不重编码 PNG。
+
+**转换输出（JPEG/WebP → PNG）**只写 pHYs（有效 DPI，缺省 72），不得保留 eXIf 分辨率标签；保留 ICC、COM 与其他非分辨率 EXIF 信息。
+
+### 有效 DPI 读取与默认值
+
+有效 DPI 范围固定为 1–65535。来源值不是有限正整数、X/Y 不相等、无法换算或换算后越界时视为无效。转换时的读取优先级：
+
+1. **JPEG**：先读 EXIF 有效 X/YResolution（`ResolutionUnit=2` 为英寸；`=3` 为厘米，按 `/ 2.54` 换算）；无有效 EXIF 时读 JFIF 绝对密度（`unit=1` 为像素/英寸，`unit=2` 为像素/厘米并按 `/ 2.54` 换算，且 X/Y 相等）。
+2. **WebP**：读取 EXIF 有效分辨率。
+3. **PNG**：先读 pHYs（`unit=1` 且 X/Y 相等，PPI = ppm × 0.0254）；无效时读 eXIf 有效分辨率。
+4. 均无效时使用 72 PPI。
+
+PNG pHYs 回写使用 `round(effectivePpi / 0.0254)`：72 PPI 对应 2835 ppm，150 PPI 对应 5906 ppm，300 PPI 对应 11811 ppm。`setppi` 的目标 PPI 不受输入旧 PPI 影响；旧值损坏或冲突不会阻止按目标值重写。
+
+### Orientation
+
+- 只承认 EXIF/eXIf Orientation 1–8；其他值按 1 处理，并在写出时删除该方向标签。
+- `convert`/`webp` 先按 Orientation 自动定向，输出物理尺寸使用定向后的宽高，并移除输出中的 Orientation 标签；不会同时保留“已旋转像素 + 原方向标签”。
+- `setppi` 不旋转、不重采样像素，保留有效的原方向标签；线性 PPI 使用定向后的显示宽度（5–8 交换宽高），不使用存储宽度。
+- 转换输入的有效 DPI 和方向读取发生在自动定向之前；方向只影响显示宽高，不改变像素密度数值的选取。
+
+## 扫描、目录遍历与路径安全
+
+批处理与 `scan` 共用同一受控遍历器：
+
+- 用户给出的根目录本身是符号链接或目录联接时允许跟随并解析到目标；根不存在、不是目录或无法枚举时返回 1。
+- 根目录内部的任何符号链接、目录联接或其他重解析点都跳过，不进入、不读取、不作为候选；计入跳过数量并输出警告。不会通过链接越过指定根目录。
+- 隐藏/System 项默认跳过并计数；`--include-hidden` 时纳入。该规则不改变符号链接始终跳过的规则。
+- 对每个目录分别捕获不可读错误并继续处理其他目录；不可读目录单独报告，不进入格式计数。
+- 不可读的匹配文件在批处理中记为失败项；在 `scan` 中计入 `Count` 并计入 `Unreadable`。
+- 每个目录内的条目按规范化全路径的 `StringComparer.Ordinal` 排序。
+- 发现遗留 `.rana-image-tool-txn-*` 目录时，批处理和 `scan` 均在处理前停止并返回 1；检测覆盖根内所有真实目录，不受隐藏开关或扩展名筛选影响，不跟随符号链接。
+- 根目录内部的符号链接和目录联接始终跳过；不跟随它们越过指定根目录。
+
+## 内存预算与并发
+
+- `--memory-budget` 单位为 MiB，默认 1024，范围 64–16384（含端点）。
+- 每个候选在完整读取前先读取文件头得到真实格式、宽高和静态性，再按固定公式计费：`billedBytes = inputFileLength + 32L * width * height + 4 MiB`，全部使用 checked long；溢出即该项失败。
+- 完整读取前必须取得该候选的预算租约；租约覆盖完整输入读取、处理、暂存输出写入与校验，直到输入内存流释放且暂存输出关闭。
+- 单项计费大于总预算时，在完整读取前失败，错误包含源路径、估算字节与预算字节；不分配该图的完整像素/文件缓冲。
+- 输出直接写入事务目录的暂存文件，不把所有输出流累积到内存结果通道。
+- 并发固定为 `max(1, Environment.ProcessorCount - 1)` 个工作处理器，不提供并行度选项。
+- `RecyclableMemoryStreamManager` 的空闲池上限为小池 64 MiB、大池 128 MiB，单缓冲上限 128 MiB。
+- 预算控制的是图片工作集估算，不是整个进程的硬 RSS 上限。
+- Linux 性能作业使用 12 张 2000×2000 JPEG 和默认预算运行转换，要求工具进程峰值 RSS 不超过 1 GiB（1,048,576 KiB），并断言任一时刻活跃租约计费不超过预算。
+
+## 输出、日志与退出码
+
+stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。重定向 stdout/stderr 时不输出 ANSI 控制序列、进度条或旋转指示；`NO_COLOR` 非空或等于 `1` 时禁用颜色。路径中的控制字符显示为 `U+XXXX`。
+
+- `[SUCCESS]` 只在退出码为 0 且至少提交一个最终输出时打印，并包含提交数量与耗时。
+- `[PARTIAL]` 只在部分成功（至少一个成功提交且至少一个候选失败）并返回 1 时打印，并列出全部失败项与已提交绝对路径。
+- 无匹配或全部候选失败时返回 0，stderr 输出警告并列出失败项，不打印 `[SUCCESS]`；自动化脚本必须检查目标文件，不能只看退出码。
+- `--verbose`：stderr 输出每项 start/ok/failed 事件和最终目标绝对路径；仅未预期内部异常追加完整堆栈，用法和业务错误永不追加堆栈。
+- `--quiet`：不抑制 `[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径或 `scan` 表格；不改变退出码。
+- 实时事件可按完成顺序输出；最终失败列表、提交清单、汇总和测试断言按输入顺序。
+
+### 转换类命令（`webp`、`convert`、`setppi`）
+
+| 场景 | 退出码 | 结果 |
+| --- | --- | --- |
+| `--help`、`--version`、全局帮助 | 0 | 帮助/版本写 stdout，不处理输入 |
+| 全部候选成功，或仅有被跳过的隐藏项/符号链接等非阻断警告 | 0 | 提交成功项；警告写 stderr；有输出时打印 `[SUCCESS]` |
+| 没有任何扩展名匹配候选 | 0 | 不创建最终输出或事务目录；stderr 警告；不打印 `[SUCCESS]` |
+| 全部候选因格式、静态性、校验、解码或逐项预算失败，且没有已提交输出 | 0 | 清理暂存/事务目录；stderr 警告并列出失败项；不打印 `[SUCCESS]` |
+| 部分成功（至少一个成功提交且至少一个失败项） | 1 | 只提交成功项；stderr 输出 `[PARTIAL]`、全部失败项与已提交路径 |
+| 根目录错误、事务/提交失败、默认冲突、overwrite 目标是目录、输出目录不可写 | 1 | 不覆盖既有目标；回滚/清理；stderr `[ERROR]` 与具体失败项 |
+| 用法或参数错误 | 2 | 不扫描、不处理、不创建文件；stderr 单行 `[ERROR] ...`；无堆栈 |
+| 提交阶段开始前取消 | 130 | 回滚/清理暂存；最终输出不变；stderr `[CANCELLED]`；无堆栈 |
+| 提交阶段开始后收到取消 | 0 或 1 | 不中断提交；按提交结果返回，不返回 130 |
+| 未预期内部异常 | 1 | 回滚/清理；默认简短错误；只有 `--verbose` 附堆栈 |
+
+### `scan` 与通用规则
+
+| 场景 | 退出码 | 结果 |
+| --- | --- | --- |
+| 根目录不存在、不是目录或不可读 | 1 | stderr `[ERROR]`；不输出伪造的零计数表 |
+| 完整遍历且没有不可读文件或目录 | 0 | stdout 输出统计表；零匹配时有 `[WARNING]`；跳过项有警告 |
+| 存在任一不可读文件或不可读目录 | 1 | 输出已能统计的部分表；stderr 输出错误、不可读数量和 `--quiet` 不抑制的信息；`--verbose` 列出路径 |
+| 发现遗留事务目录 | 1 | 报告路径并标记报告不完整 |
+| 未预期内部异常 | 1 | 简短错误；只有 `--verbose` 输出堆栈 |
+| 取消 | 130 | 写 `[CANCELLED]`，无未处理堆栈 |
+
+任何输出环境/事务失败都返回 1，即使没有候选成功。不可读项在转换类命令中记为失败项：没有成功输出时按“全部候选失败”返回 0 并警告；有成功输出时按部分成功返回 1。
+
+## 权限与时间戳
+
+- **Unix**：新创建的最终输出和暂存输出权限为 0600；事务目录为 0700；源备份与目标备份通过重命名移动，保留原 inode 权限并位于 0700 事务目录内；回滚时按原权限恢复。
+- 不得把源 mode、ACL 或所有者复制到新最终输出；不得把备份 chmod 为 0600。
+- **Windows**：新最终文件和暂存文件使用目标目录继承的 ACL；事务目录使用目标目录继承 ACL 并设置隐藏属性；备份通过重命名移动并保留原 ACL；回滚按原 ACL 恢复。
+- 新最终文件的 mtime/atime 使用本次操作时间，不复制源时间戳；备份保留原时间戳，回滚时恢复。
+
+## 从 4.3.8 迁移
+
+| 4.3.8 行为 | 5.0.0 行为 | 迁移动作 |
+| --- | --- | --- |
+| 已有目标被静默覆盖；同批同名目标互相覆盖 | 默认 `--on-conflict fail`；批内同名不能被 overwrite 裁决；同扩展名 `setppi` 原地写除外 | 需要覆盖既有目标时显式加 `--on-conflict overwrite`；需要保留两个同名来源时加 `--on-conflict rename` |
+| 未知选项被忽略 | 未知/错误选项返回 2，零文件改动 | 修正脚本中的每个拼写和非法值 |
+| 解析/验证错误打印堆栈并返回 255 | 参数错误返回 2、stderr 单行无堆栈；运行/部分失败返回 1；取消返回 130 | 按退出码分支，不解析堆栈 |
+| `setppi` 把所有 JPEG 改为 `.jpeg` | 匹配扩展名保留（`.jpg` 保持 `.jpg`、`.jpeg` 保持 `.jpeg`）；错配才纠正 | 不再依赖 `.jpg` 被改名；删除旧的文件名迁移脚本或改为显式重命名 |
+| 分辨率同时存在 JFIF/EXIF 或 pHYs/eXIf 时不清理 | JPEG 只保留 EXIF（JFIF 中和）；PNG 只保留 pHYs（删除 eXIf 分辨率） | 读取 PPI 的流程改为读取 EXIF（JPEG）/pHYs（PNG）；重新生成历史输出并核验 |
+| 无 DPI 的 JPEG/WebP 转 PNG 可能写约 96 PPI | 无有效 DPI 固定写 72 PPI；有有效 DPI 按优先级保留 | 需要其他物理尺寸时在转换后设置；不要依赖隐式 96 |
+| 转换不做自动定向 | `convert`/`webp` 自动定向并移除方向标签；`setppi` 不旋转、保留方向；线性按显示宽度 | 不提供关闭自动定向的选项；脚本接受 5.0.0 的输出尺寸并重新核验 |
+| 动态 WebP 转 APNG；JPEG 尾随数据被忽略后继续 | 动态 WebP/APNG、JPEG EOI 后尾随、损坏/截断输入一律失败；不产出 APNG | 预处理/筛选动态图和尾随数据文件；修复损坏源 |
+| 正常 `.webp` 不被 `setppi` 选中；错配 `.jpg` 可转 PNG | `setppi` 只接受静态 JPEG/PNG；`.webp` 仍不处理；错配到 WebP/GIF/TIFF 等失败 | 删除对 `setppi` 处理其他编码的依赖；改用正确命令或先另行转换 |
+| 空结果/全部失败/部分失败主要靠退出码 0/1 混合 | 转换类命令无匹配或全部候选失败 = 0 + 警告且无输出；部分成功 = 1；环境/事务失败 = 1；`scan` 不可读 = 1 | 脚本检查目标文件/警告，不能只看退出码；为部分成功写 1 分支 |
+| Unix 输出文件继承新文件默认权限（通常 0644） | Unix 输出 0600，事务目录 0700；Windows 继承目录 ACL | 需要共享读取的流程在上层显式设置权限；不要依赖其他用户可读 |
+| 只按 CPU 数限制并发，全量缓冲，无内存参数 | 三条命令都完整解码验证（`setppi` 不重编码）；按 `input + 32B × pixel + 4MiB` 计费，默认 1024 MiB，`--memory-budget` 64–16384 MiB；单项超预算失败 | 大图批处理按需提高 `--memory-budget`；不要同时在外部占用大量内存 |
+| 进度/异常直接走静态 console；无声控/NO_COLOR 契约 | 注入 console；非 TTY 无 ANSI/进度；`--quiet`/`--verbose` 固定语义 | 更新依赖旧日志/进度格式的脚本与终端捕获 |
+| 仅 Windows 由 tag + 手动发布；无测试门禁 | Windows/Linux CI 必需；仅 `v*` 标签发布；无手动发布入口 | 改为推送签名标签发布；删除旧手动发布流程 |
+
+常用迁移命令：
+
+```bash
+# 显式覆盖已有目标（先确认目标内容可以替换）
+RanaImageTool convert -p <目录> --on-conflict overwrite
+
+# 保留批内同名来源的两个输出
+RanaImageTool convert -p <目录> --on-conflict rename
+
+# 纳入隐藏文件/目录
+RanaImageTool setppi -p <目录> --include-hidden
+
+# 提高内存预算处理大图
+RanaImageTool convert -p <目录> --memory-budget 2048
 ```
 
-#### 设置 PPI
+## 构建、测试与发布
 
-```powershell
-# 固定值模式，设置 PPI 为 300
-RanaImageTool setppi -p "C:\Images" --val 300
+### 直接依赖
 
-# 固定值模式，缺省设置 PPI 为 144
-RanaImageTool setppi -p "C:\Images" --val
+| 包 | 版本 | 许可证 |
+| --- | --- | --- |
+| ExifLibNet | 2.1.4 | MIT |
+| Microsoft.Extensions.DependencyInjection | 11.0.1 | MIT |
+| Microsoft.IO.RecyclableMemoryStream | 4.0.1 | MIT |
+| SixLabors.ImageSharp | 4.1.4 | Six Labors Split License 1.0（Apache-2.0 或商业许可） |
+| Spectre.Console | 0.58.0 | MIT |
+| Spectre.Console.Cli | 0.58.0 | MIT |
+| System.IO.Hashing | 11.0.1 | MIT |
 
-# 线性模式
-RanaImageTool setppi -p "C:\Images" --linear
+主工程与测试工程的直接/传递包、实际解析版本、许可证标识与链接见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
-# 不指定任何模式，缺省使用线性模式
-RanaImageTool setppi -p "C:\Images"
+### 开发命令
+
+```bash
+# 还原与构建（锁定模式；SDK 由 global.json 固定）
+dotnet restore RanaImageTool.slnx --locked-mode
+dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
+
+# 常规测试（Windows/Linux）
+dotnet test tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj -c Release --no-build --filter "Category!=Performance"
+
+# Linux 性能测试（先安装 GNU time）
+sudo apt-get update && sudo apt-get install -y time
+dotnet test tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj -c Release --no-build --filter "Category=Performance"
+
+# 许可、漏洞与包校验
+bash scripts/check-sixlabors-license.sh sixlabors.lic
+bash scripts/check-vulnerabilities.sh
+bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.0.0.nupkg 5.0.0
 ```
 
-## 开发
+测试运行时生成全部图片夹具，不依赖仓库中的二进制夹具、真实用户目录或固定本机路径。
 
-### 依赖项
+### CI 与分支保护
 
-- [ExifLibNet](https://github.com/oozcitak/exiflibrary): 用于读取和修改 JPEG 图像的 PPI 数据。
-- [Microsoft.IO.RecyclableMemoryStream](https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream): 用于配置高性能的池化内存流。
-- [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp): 当图片需要重编码时，用于图片重编码和 PPI 修改。
-- [Spectre.Console](https://github.com/spectreconsole/spectre.console) 与 Spectre.Console.Cli: 用于控制台程序基本框架、参数输入解析和终端输出渲染。
-- [System.IO.Hashing](https://learn.microsoft.com/en-us/dotnet/api/system.io.hashing?view=net-10.0-pp): 用于在 PNG 图片元数据编辑方法中计算 CRC32 校验和。
+`.github/workflows/ci.yml` 在每次 `push` 和 `pull_request` 运行：
 
-### 版本历史
+- `Test (windows-latest)` 与 `Test (ubuntu-latest)`：锁定还原、Release 构建（`TreatWarningsAsErrors=true`）、运行 `Category!=Performance` 测试；Ubuntu 作业额外运行 NuGet 漏洞审计。
+- `Linux Performance`：安装 GNU time，运行 `Category=Performance` 测试；测试启动真实工具进程并用 `/usr/bin/time -v` 测量 12 张 2000×2000 JPEG 的峰值 RSS。
 
-| 版本   | 发布日期 | 更改日志                                                                                                                 |
-| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| v4.3.8 | 26-04-12 | 修复批处理流水线中潜在的并发错误（ChannelOptions配置错误）；更新依赖并更新CommandExecute方法签名；为readme提供示例输出。 |
-| v4.3.7 | 26-04-04 | 优化 AnsiConsoleExtension 类。                                                                                           |
-| v4.3.6 | 26-03-09 | 优化错误信息输出                                                                                                         |
-| v4.3.5 | 26-03-07 | 优化错误处理和终端输出信息。                                                                                             |
-| v4.3.4 | 26-02-28 | 优化终端输出信息。                                                                                                       |
-| v4.3.3 | 26-02-28 | 优化 TUI 组件样式。                                                                                                      |
-| v4.3.2 | 26-02-23 | 继续优化 PNG 元数据编辑方法。                                                                                            |
-| v4.3.1 | 26-02-14 | 优化 PDF 元数据编辑方法。                                                                                                |
-| v4.3.0 | 26-02-13 | 手动编写用于编辑 PNG 文件 PPI 的方法，直接编辑 PNG 编码的二进制流，避免重编码图片造成的内存占用                          |
-| v4.2.0 | 26-02-11 | 手动添加 RecyclableMemoryStream 配置，优化内存使用；重构后端方法，减少内存浪费；使用服务器GC和后台GC，限制内存无序膨胀。 |
-| v4.1.0 | 26-02-09 | 继续重构并行方法，实现更高效的资源管理。                                                                                 |
-| v4.0.0 | 26-02-06 | 使用生产者-消费者模型重构并行方法，提升性能和资源利用率。                                                                |
-| v3.1.1 | 26-02-05 | 优化程序代码，使用全链路异步模式；修改进度条显示效果。                                                                   |
-| v3.0.2 | 26-01-21 | 更新项目依赖；应用新的代码样式。                                                                                         |
-| v3.0.0 | 25-12-21 | 重构整个项目，使用分层架构和依赖注入，提升代码可维护性和可扩展性。                                                       |
-| v2.2.3 | 25-12-05 | 继续更新输出信息格式，提升用户体验。                                                                                     |
-| v2.2.2 | 25-12-04 | 更改几种信息显示方式，修复输出文件路径时可能遇到的问题。                                                                 |
-| v2.1.1 | 25-12-04 | 更新运行时间展示方式和几种输出信息的格式。                                                                               |
-| v2.0.2 | 25-12-03 | 将命令 `trans` 替换为 `convert` 以提高可读性；更改 setppi 模式的处理逻辑，减少文件打开次数。                             |
-| v1.6.2 | 25-12-02 | 更新 scan 模式下结果展示表格的生成逻辑和显示内容。                                                                       |
-| v1.6.0 | 25-12-01 | 更新 setppi 模式的处理逻辑，改用 ExifLibNet 以减少重编码次数；增加格式修正能力。                                         |
-| v1.4.3 | 25-11-30 | 首个稳定可用版本。                                                                                                       |
+受保护分支的必需检查固定为 `Test (windows-latest)`、`Test (ubuntu-latest)`、`Linux Performance`；管理员也必须通过检查，禁止强推和删除分支。Dependabot 每周检查 NuGet 包和 GitHub Actions，工作流 SHA 升级后必须重新运行全部测试并更新锁文件。
 
-## 许可证
+### 发布流程
 
-[MIT](LICENSE)。
+`v5.0.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。发布工作流使用 Git 内置 SSH 签名验证：设置 `gpg.format=ssh` 与 `gpg.ssh.allowedSignersFile=scripts/allowed_signers`，再执行 `git verify-tag --raw`。仓库提交 SSH 公钥 `scripts/release-signing-key.pub` 与允许签名者文件 `scripts/allowed_signers`；标签必须由该公钥对应的私钥签名，私钥不得入库；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
+
+1. Windows/Linux 测试和 Linux 性能作业通过。
+2. `Package and verify` 校验 tag 类型/版本、标签签名、`sixlabors.lic` 到期时间，锁定还原并打包；校验 nupkg 元数据、内容、依赖版本与提交哈希，生成并验证 `.sha256`。
+3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.0.0.nupkg` 和 `RanaImageTool.5.0.0.nupkg.sha256`；不向 NuGet.org 推送。
+4. 发布后从 GitHub Release 下载资产，在 Windows 和 Linux 执行安装与冒烟检查，使用 ImageMagick 与 Pillow 核实 JFIF 中和、EXIF=300 的 JPEG 和 pHYs=11811 的 PNG 的 PPI 读取结果。
+
+任一检查失败必须阻止 GitHub Release 创建；修复后只能在正确提交上重新打 tag，不得手工上传未校验的包。
+
+## 许可证与第三方组件
+
+本项目代码使用 [MIT License](LICENSE)。第三方组件许可证与链接见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+Six Labors ImageSharp 4.1.4 使用 Six Labors Split License 1.0；本项目按其开源/源可用条款使用 Apache-2.0 分支。Release 构建与打包使用仓库中的 `sixlabors.lic`；该文件已提交到 Git、不得加入忽略规则，也不得打包进 nupkg。当前 `ExpiryDateUtc=2028-03-30T13:58:23.7273960Z`，许可检查脚本按秒截断后以 `2028-03-30T13:58:23Z` 为比较阈值；过期或无法解析时退出 1，到期前不足 180 天输出带日期的警告，且不打印 Key。
+
+```bash
+bash scripts/check-sixlabors-license.sh sixlabors.lic
+bash scripts/check-vulnerabilities.sh
+```
+
+## 版本历史
+
+| 版本 | 发布日期 | 主要变更 |
+| --- | --- | --- |
+| 5.0.0 | 未发布 | 严格 0/1/2/130 退出码与无堆栈错误；`--on-conflict`、私有输出事务与逐项回滚；受控遍历、隐藏/不可读报告；静态格式完整校验与自动定向；PPI 单一来源、72 PPI 回退；内存预算、资源上限与有界结果；Windows/Linux CI、Linux 性能门禁与签名标签发布。 |
+| 4.3.8 | 2026-04-12 | 修复批处理流水线并发配置；更新依赖与命令执行签名；补充 README 示例输出。 |
+
+4.3.7 及更早版本的变更记录见 Git 提交历史。
