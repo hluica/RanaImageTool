@@ -6,31 +6,20 @@ using Spectre.Console.Cli;
 
 namespace RanaImageTool.Commands;
 
-public class JpgToPngCommand(IBatchRunner batchRunner, IImageService imageService) : AsyncCommand<BaseSettings>
+public sealed class JpgToPngCommand(BatchProcessor batchProcessor) : AsyncCommand<BatchSettings>
 {
-    private readonly IBatchRunner _batchRunner = batchRunner;
-    private readonly IImageService _imageService = imageService;
+    private readonly BatchProcessor _batchProcessor = batchProcessor;
 
-    private static readonly HashSet<string> _supportedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public Task<int> RunAsync(BatchSettings settings, CancellationToken cancellationToken)
+        => ExecuteCoreAsync(settings, cancellationToken);
+
+    public override Task<int> ExecuteAsync(CommandContext context, BatchSettings settings, CancellationToken cancellationToken)
+        => ExecuteCoreAsync(settings, cancellationToken);
+
+    private async Task<int> ExecuteCoreAsync(BatchSettings settings, CancellationToken cancellationToken)
     {
-        ".jpg",
-        ".jpeg",
-    };
-
-    public override async Task<int> ExecuteAsync(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
-        => await _batchRunner.RunBatchAsync(
-            settings.Path,
-            _supportedExtensions,
-            "[convert] From JPG to PNG",
-            async (job) =>
-            {
-                var resultStream = await _imageService.ConvertFormatToPngAsync(job.SourceStream);
-
-                // ShouldDeleteOriginal = true: 因为是将 jpg 转为 png，通常意味着替换或清理原图
-                return new ProcessedJob(
-                    job.OriginalFilePath,
-                    ".png",
-                    resultStream,
-                    ShouldDeleteOriginal: true);
-            });
+        BatchOptions options = WebpToPngCommand.ToOptions(settings) with { Kind = CommandKind.Convert };
+        BatchSummary summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
+        return summary.ExitCode;
+    }
 }

@@ -6,32 +6,29 @@ using Spectre.Console.Cli;
 
 namespace RanaImageTool.Commands;
 
-public class WebpToPngCommand(IBatchRunner batchRunner, IImageService imageService) : AsyncCommand<BaseSettings>
+public sealed class WebpToPngCommand(BatchProcessor batchProcessor) : AsyncCommand<BatchSettings>
 {
-    private readonly IBatchRunner _batchRunner = batchRunner;
-    private readonly IImageService _imageService = imageService;
+    private readonly BatchProcessor _batchProcessor = batchProcessor;
 
-    private static readonly HashSet<string> _supportedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public Task<int> RunAsync(BatchSettings settings, CancellationToken cancellationToken)
+        => ExecuteCoreAsync(settings, cancellationToken);
+
+    public override Task<int> ExecuteAsync(CommandContext context, BatchSettings settings, CancellationToken cancellationToken)
+        => ExecuteCoreAsync(settings, cancellationToken);
+
+    private async Task<int> ExecuteCoreAsync(BatchSettings settings, CancellationToken cancellationToken)
     {
-        ".webp"
-    };
+        BatchSummary summary = await _batchProcessor.ExecuteAsync(ToOptions(settings), cancellationToken).ConfigureAwait(false);
+        return summary.ExitCode;
+    }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
-        => await _batchRunner.RunBatchAsync(
-            settings.Path,
-            _supportedExtensions,
-            "[webp] From WebP to PNG",
-            async (job) =>
-            {
-                // 1. 纯内存转换
-                var resultStream = await _imageService.ConvertFormatToPngAsync(job.SourceStream);
-
-                // 2. 返回处理结果
-                return new ProcessedJob(
-                    job.OriginalFilePath,
-                    ".png",
-                    resultStream,
-                    ShouldDeleteOriginal: true);
-            }
-        );
+    internal static BatchOptions ToOptions(BatchSettings settings) => new(
+        CommandKind.Webp,
+        settings.Path,
+        settings.OnConflict,
+        settings.MemoryBudgetMiB,
+        settings.IncludeHidden,
+        settings.Verbose,
+        settings.Quiet,
+        null);
 }
