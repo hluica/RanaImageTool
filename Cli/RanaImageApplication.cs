@@ -43,7 +43,7 @@ public static class RanaImageApplication
 
         if (parsed.Action == CliAction.Help)
         {
-            console.WriteOut(parsed.Kind is null ? HelpText.ForRoot() : HelpText.ForCommand(parsed.Kind.Value));
+            console.WriteHelp(parsed.Kind is null ? HelpText.ForRoot() : HelpText.ForCommand(parsed.Kind.Value));
             return 0;
         }
 

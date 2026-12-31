@@ -18,19 +18,15 @@ public sealed class SetPpiCommand(BatchProcessor batchProcessor) : AsyncCommand<
 
     private async Task<int> ExecuteCoreAsync(PpiSettings settings, CancellationToken cancellationToken)
     {
-        BatchOptions options = WebpToPngCommand.ToOptions(new BatchSettings
-        {
-            Path = settings.Path,
-            IncludeHidden = settings.IncludeHidden,
-            Verbose = settings.Verbose,
-            Quiet = settings.Quiet,
-            OnConflict = settings.OnConflict,
-            MemoryBudgetMiB = settings.MemoryBudgetMiB,
-        }) with
-        {
-            Kind = CommandKind.SetPpi,
-            FixedPpi = settings.FixedPpi,
-        };
+        var options = new BatchOptions(
+            CommandKind.SetPpi,
+            settings.Path,
+            ConflictPolicy.Fail,
+            settings.MemoryBudgetMiB,
+            settings.IncludeHidden,
+            settings.Verbose,
+            settings.Quiet,
+            settings.FixedPpi);
         BatchSummary summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
         return summary.ExitCode;
     }

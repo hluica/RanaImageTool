@@ -14,7 +14,17 @@ static async Task<int> RunMainAsync(string[] args)
     Console.CancelKeyPress += handler;
     try
     {
-        var console = new AppConsole(Console.Out, Console.Error, !Console.IsOutputRedirected);
+        bool outputIsTerminal = !Console.IsOutputRedirected;
+        bool errorIsTerminal = !Console.IsErrorRedirected;
+        string? noColor = Environment.GetEnvironmentVariable("NO_COLOR");
+        string? term = Environment.GetEnvironmentVariable("TERM");
+        var console = new AppConsole(
+            Console.Out,
+            Console.Error,
+            outputIsTerminal,
+            errorIsTerminal,
+            ConsoleColorSupport.ShouldUseColor(outputIsTerminal, noColor, term),
+            ConsoleColorSupport.ShouldUseColor(errorIsTerminal, noColor, term));
         return await RanaImageApplication.RunAsync(args, console, cancellation.Token).ConfigureAwait(false);
     }
     finally

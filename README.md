@@ -59,20 +59,21 @@ RanaImageTool --version | -v
 
 命令名和选项严格区分大小写。长选项支持 `--name value` 与 `--name=value`，短选项支持 `-p value` 与 `-p=value`。未知命令、未知选项、多余位置参数、缺少值、非法取值、互斥选项同时出现均返回退出码 2，且不扫描文件、不创建目录或文件。`-v` 只表示版本，不是 verbose；help/version 返回 0。
 
-### 批处理命令的公共选项
+### 图像命令的公共选项
 
 适用于 `webp`、`convert`、`setppi`：
 
 | 选项 | 默认值 | 规则 |
 | --- | --- | --- |
 | `-p, --path <PATH>` | 当前工作目录 | 必须存在且可读的目录；根目录本身是符号链接或目录联接时解析到目标。递归处理子目录。 |
-| `--on-conflict <MODE>` | `fail` | 只接受小写 `fail`、`rename`、`overwrite`；详见“输出冲突与命名”。 |
 | `--memory-budget <INT>` | `1024` | 单位 MiB，范围 64–16384（含端点）；详见“内存预算与并发”。 |
 | `--include-hidden` | 关闭 | 纳入 Hidden/System 文件与目录；根内符号链接和目录联接始终跳过。 |
 | `--verbose` | 关闭 | 在 stderr 输出逐项进度、最终目标和内部异常的完整堆栈（仅未预期内部异常）。 |
 | `--quiet` | 关闭 | 抑制 stdout 的 INFO/SUCCESS/进度和 stderr 的 WARNING；不抑制错误、失败项、部分成功、取消信息、已提交路径和 scan 表格。 |
 
-`--verbose` 与 `--quiet` 互斥，同时出现返回 2。`--on-conflict` 与 `--memory-budget` 不被 `scan` 接受。
+`--verbose` 与 `--quiet` 互斥，同时出现返回 2。`--memory-budget` 不被 `scan` 接受。
+
+`webp` 与 `convert` 额外接受 `--on-conflict <MODE>`（默认 `fail`；只接受小写 `fail`、`rename`、`overwrite`；详见“输出冲突与命名”）。`setppi` 和 `scan` 不接受 `--on-conflict`，传入时返回 2。
 
 ### `webp`
 
@@ -94,6 +95,7 @@ RanaImageTool --version | -v
 - `--linear` 与 `--val` 同时显式出现返回 2。
 - 显示宽度按 EXIF/eXIf Orientation 判断，5–8 交换宽高；`setppi` 不旋转、不重采样像素，并保留有效方向标签。
 - 同扩展名时原地替换，不视为冲突；目标保留原文件扩展名及大小写（`.jpg` 仍为 `.jpg`，`.jpeg` 仍为 `.jpeg`，`.png` 仍为 `.png`）。
+- `setppi` 不接受 `--on-conflict`，也不提供 rename/overwrite 策略。同扩展名文件始终原地更新；扩展名错配产生的目标路径已存在，或与其他输入源/已计划目标冲突时，按 `fail` 处理：整批零写入并退出 1。
 - 内容与扩展名错配时纠正：JPEG 使用 `.jpg`，PNG 使用 `.png`；例如 `.jpg` 中实际是 PNG 时输出 `.png` 并删除原 `.jpg`，`.png` 中实际是 JPEG 时输出 `.jpg` 并删除原 `.png`。
 - `.webp` 文件不会被 `setppi` 选中；扩展名匹配但内容为 WebP、GIF、TIFF 等时该文件失败。
 - 成功输出不重编码：JPEG 保留原 SOS 到 EOI 的压缩扫描数据，PNG 保留原 IDAT 字节。
@@ -128,7 +130,7 @@ Unreadable directories: 0
 
 ## 输出冲突与命名
 
-输出计划按规范化全路径的 `StringComparer.Ordinal` 排序，顺序不依赖并发完成顺序。`--on-conflict` 的固定行为：
+输出计划按规范化全路径的 `StringComparer.Ordinal` 排序，顺序不依赖并发完成顺序。`webp` 与 `convert` 的 `--on-conflict` 固定行为：
 
 | 情形 | `fail`（默认） | `rename` | `overwrite` |
 | --- | --- | --- | --- |
@@ -144,7 +146,8 @@ Unreadable directories: 0
 - 提交阶段开始前会再次对整批目标复检：`fail` 发现新出现的目标，或 `overwrite` 发现新出现的目标目录，会使整批不产生最终变更并退出 1；`rename` 会按规则重新选择不冲突名称。
 - 程序按文件系统语义判断路径身份，不使用大小写不敏感字符串比较替代文件身份判断；大小写敏感卷保留大小写不同路径的差异。
 - 输出与源文件位于同一目录，只使用同目录内的重命名提交。
-- 不提供 `--on-conflict` 之外的覆盖快捷选项。
+- `setppi` 不接受 `--on-conflict`：同扩展名文件始终原地更新；扩展名错配的目标按表中 `fail` 列判定，冲突时整批零写入并退出 1。
+- `webp`/`convert` 不提供 `--on-conflict` 之外的覆盖快捷选项；`setppi` 不提供覆盖策略。
 
 ## 输出事务、失败与恢复
 
@@ -255,7 +258,22 @@ PNG pHYs 回写使用 `round(effectivePpi / 0.0254)`：72 PPI 对应 2835 ppm，
 
 ## 输出、日志与退出码
 
-stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。重定向 stdout/stderr 时不输出 ANSI 控制序列、进度条或旋转指示；`NO_COLOR` 非空或等于 `1` 时禁用颜色。路径中的控制字符显示为 `U+XXXX`。
+stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。stdout 与 stderr 各自在是交互终端时使用标准 16 色 ANSI SGR 为标签着色；`NO_COLOR` 非空、`TERM=dumb` 或该流被重定向时不输出任何 ANSI 控制序列、进度条或旋转指示。剥离 ANSI 后与纯文本输出逐字一致。路径中的控制字符显示为 `U+XXXX`。
+
+### 终端颜色与帮助
+
+颜色固定使用标准 16 色 SGR，不依赖真彩色或 256 色能力探测；因此声明 `xterm-256color` 的 macOS Terminal.app、Windows Terminal 与 Linux 终端都按同一规则渲染。
+
+| 元素 | 颜色 |
+| --- | --- |
+| `[INFO]`、`[VERBOSE]` | 灰色 |
+| `[SUCCESS]` | 绿色 |
+| `[WARNING]`、`[PARTIAL]`、`[CANCELLED]` | 黄色 |
+| `[ERROR]`、`[CONFLICT]`、`[FAILED]` | 红色 |
+| 帮助中的节标题（`Usage:`、`Options:`、`Behavior:` 等） | 黄色 |
+| 帮助中的标签（如 `[SUCCESS]`） | 与该标签在日志中的颜色相同 |
+
+只给标签本身着色，标签后的正文保持终端默认前景色；`scan` 表格和原始堆栈不添加颜色。stdout 与 stderr 分别判断是否为 TTY：例如 stdout 重定向而 stderr 为终端时，仅 stderr 着色。
 
 - `[SUCCESS]` 只在退出码为 0 且至少提交一个最终输出时打印，并包含提交数量与耗时。
 - `[PARTIAL]` 只在部分成功（至少一个成功提交且至少一个候选失败）并返回 1 时打印，并列出全部失败项与已提交绝对路径。

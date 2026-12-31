@@ -51,4 +51,12 @@ public sealed class TestConsole : IAppConsole
             _stderr.Append(text);
         }
     }
+
+    public void WriteHelp(string text)
+    {
+        lock (_gate)
+        {
+            _stdout.Append(text).Append(Environment.NewLine);
+        }
+    }
 }

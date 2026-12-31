@@ -120,7 +120,7 @@ public static class CommandLineParser
                         }
                         break;
                     case "--on-conflict":
-                        if (isScan) return Failure("Unknown option '--on-conflict'.");
+                        if (isScan || isSetPpi) return Failure("Unknown option '--on-conflict'.");
                         if (!TryTakeValue(args, ref i, inline, out string? mode, out string? modeError))
                             return Failure(modeError!);
                         if (mode is not ("fail" or "rename" or "overwrite"))
@@ -191,7 +191,6 @@ public static class CommandLineParser
                 IncludeHidden = includeHidden,
                 Verbose = verbose,
                 Quiet = quiet,
-                OnConflict = onConflict,
                 MemoryBudgetMiB = memoryBudget,
                 FixedPpi = valSpecified ? fixedPpi : null,
                 Linear = !valSpecified,

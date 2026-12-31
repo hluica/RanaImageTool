@@ -4,7 +4,7 @@ using Spectre.Console.Cli;
 
 namespace RanaImageTool.Settings;
 
-public class PpiSettings : BatchSettings
+public class PpiSettings : ImageCommandSettings
 {
     [CommandOption("--val [PPI]")]
     [Description("Fixed PPI from 1 to 65535. Without a value, 144 is used. Cannot be combined with --linear.")]

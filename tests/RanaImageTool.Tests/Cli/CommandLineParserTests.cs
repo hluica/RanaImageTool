@@ -28,7 +28,6 @@ public sealed class CommandLineParserTests
         ParsedInvocation parsed = CommandLineParser.Parse(["setppi"], Cwd);
         var settings = Assert.IsType<PpiSettings>(parsed.Settings);
         Assert.Equal(Cwd, settings.Path);
-        Assert.Equal(ConflictPolicy.Fail, settings.OnConflict);
         Assert.Equal(1024, settings.MemoryBudgetMiB);
         Assert.Null(settings.FixedPpi);
         Assert.True(settings.Linear);
@@ -181,6 +180,13 @@ public sealed class CommandLineParserTests
         var scan = Assert.IsType<CommonSettings>(CommandLineParser.Parse(["scan", "--include-hidden", "--verbose"], Cwd).Settings);
         Assert.True(scan.IncludeHidden);
         Assert.True(scan.Verbose);
+    }
+
+    [Fact]
+    public void SetPpiDoesNotAcceptConflictPolicyOption()
+    {
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["setppi", "--on-conflict", "fail"], Cwd).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["setppi", "--on-conflict=rename"], Cwd).Action);
     }
 
     [Fact]
