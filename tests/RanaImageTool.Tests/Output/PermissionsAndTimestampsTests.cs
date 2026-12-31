@@ -78,8 +78,13 @@ public sealed class PermissionsAndTimestampsTests
         }
         else
         {
-            string acl = RunIcacls(target);
-            Assert.Contains("(I)", acl, StringComparison.Ordinal);
+            string control = temp.CreateTextFile("acl-control.txt", "control");
+            string[] expected = AclEntries(control);
+            string[] actual = AclEntries(target);
+            Assert.True(
+                expected.Length > 0 && expected.SequenceEqual(actual, StringComparer.Ordinal),
+                "Windows target ACL must match a file created directly in the target directory.\n" +
+                "Control ACL:\n" + RunIcacls(control) + "\nTarget ACL:\n" + RunIcacls(target));
         }
 
         DateTime writeTime = File.GetLastWriteTimeUtc(target);
@@ -130,6 +135,24 @@ public sealed class PermissionsAndTimestampsTests
         }
 
         OutputTestSupport.AssertNoTransactionDirectories(temp.Root);
+    }
+
+    private static string[] AclEntries(string path)
+    {
+        string output = RunIcacls(path);
+        var entries = new List<string>();
+        foreach (string rawLine in output.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string line = rawLine.Trim();
+            if (line.StartsWith(path, StringComparison.OrdinalIgnoreCase))
+                line = line[path.Length..].Trim();
+            if (line.Length == 0)
+                continue;
+            entries.Add(line.Replace("(I)", string.Empty, StringComparison.OrdinalIgnoreCase));
+        }
+
+        entries.Sort(StringComparer.Ordinal);
+        return entries.ToArray();
     }
 
     private static string RunIcacls(string path)
