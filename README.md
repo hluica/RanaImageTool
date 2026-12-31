@@ -383,7 +383,7 @@ bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.0.0.nupkg 5.0.0
 
 ### 发布流程
 
-`v5.0.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。发布工作流使用 Git 内置 SSH 签名验证：设置 `gpg.format=ssh` 与 `gpg.ssh.allowedSignersFile=scripts/allowed_signers`，再执行 `git verify-tag --raw`。仓库提交 SSH 公钥 `scripts/release-signing-key.pub` 与允许签名者文件 `scripts/allowed_signers`；标签必须由该公钥对应的私钥签名，私钥不得入库；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
+`v5.0.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
 
 1. Windows/Linux 测试和 Linux 性能作业通过。
 2. `Package and verify` 校验 tag 类型/版本、标签签名、`sixlabors.lic` 到期时间，锁定还原并打包；校验 nupkg 元数据、内容、依赖版本与提交哈希，生成并验证 `.sha256`。
