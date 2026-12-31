@@ -1,5 +1,7 @@
 using System.Text;
 
+using Spectre.Console;
+
 namespace RanaImageTool.Services;
 
 public interface IAppConsole
@@ -13,26 +15,21 @@ public interface IAppConsole
 }
 
 public sealed class AppConsole(
-    TextWriter output,
-    TextWriter error,
-    bool outputIsTerminal = false,
-    bool errorIsTerminal = false,
-    bool outputUsesColor = false,
-    bool errorUsesColor = false) : IAppConsole
+    IAnsiConsole output,
+    IAnsiConsole error,
+    bool outputIsTerminal = false) : IAppConsole
 {
-    private readonly TextWriter _output = output;
-    private readonly TextWriter _error = error;
+    private readonly IAnsiConsole _output = output;
+    private readonly IAnsiConsole _error = error;
     private readonly object _gate = new();
 
     public bool IsOutputTerminal { get; } = outputIsTerminal;
-    public bool IsErrorTerminal { get; } = errorIsTerminal;
 
     public void WriteOut(string text)
     {
         lock (_gate)
         {
-            _output.WriteLine(ConsoleStyling.StyleLine(text, outputUsesColor));
-            _output.Flush();
+            Write(_output, ConsoleMarkup.ForLine(text), text);
         }
     }
 
@@ -40,8 +37,7 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            _error.WriteLine(ConsoleStyling.StyleLine(text, errorUsesColor));
-            _error.Flush();
+            Write(_error, ConsoleMarkup.ForLine(text), text);
         }
     }
 
@@ -49,8 +45,7 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            _output.WriteLine(ConsoleStyling.StyleHelp(text, outputUsesColor));
-            _output.Flush();
+            Write(_output, ConsoleMarkup.ForHelp(text), text);
         }
     }
 
@@ -58,8 +53,7 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            _output.Write(text);
-            _output.Flush();
+            WriteRaw(_output, text);
         }
     }
 
@@ -67,9 +61,34 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            _error.Write(text);
-            _error.Flush();
+            WriteRaw(_error, text);
         }
+    }
+
+    private static void Write(IAnsiConsole console, string markup, string plain)
+    {
+        try
+        {
+            console.Write(new Markup(markup));
+            TextWriter writer = console.Profile.Out.Writer;
+            writer.Write(Environment.NewLine);
+            writer.Flush();
+        }
+        catch (Exception ex) when (ex is not IOException and not OutOfMemoryException)
+        {
+            // 样式渲染失败时降级为纯文本，不丢行、不改变退出码。
+            WriteRaw(console, plain);
+            TextWriter writer = console.Profile.Out.Writer;
+            writer.Write(Environment.NewLine);
+            writer.Flush();
+        }
+    }
+
+    private static void WriteRaw(IAnsiConsole console, string text)
+    {
+        TextWriter writer = console.Profile.Out.Writer;
+        writer.Write(text);
+        writer.Flush();
     }
 }
 

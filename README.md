@@ -258,11 +258,13 @@ PNG pHYs 回写使用 `round(effectivePpi / 0.0254)`：72 PPI 对应 2835 ppm，
 
 ## 输出、日志与退出码
 
-stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。stdout 与 stderr 各自在是交互终端时使用标准 16 色 ANSI SGR 为标签着色；`NO_COLOR` 非空、`TERM=dumb` 或该流被重定向时不输出任何 ANSI 控制序列、进度条或旋转指示。剥离 ANSI 后与纯文本输出逐字一致。路径中的控制字符显示为 `U+XXXX`。
+stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。stdout 与 stderr 各自在是交互终端时通过 Spectre.Console 标准通路以标准 16 色为标签着色；`NO_COLOR` 非空、`TERM=dumb` 或该流被重定向时不输出任何 ANSI 控制序列、进度条或旋转指示。剥离 ANSI 后与纯文本输出逐字一致。路径中的控制字符显示为 `U+XXXX`。
 
 ### 终端颜色与帮助
 
-颜色固定使用标准 16 色 SGR，不依赖真彩色或 256 色能力探测；因此声明 `xterm-256color` 的 macOS Terminal.app、Windows Terminal 与 Linux 终端都按同一规则渲染。
+终端输出通过项目已使用的 Spectre.Console 标准通路呈现：组合根为 stdout 与 stderr 分别创建 `IAnsiConsole`，交互终端且未设置 `NO_COLOR`、`TERM` 不为 `dumb` 时使用 `AnsiSupport.Yes` 与 `ColorSystemSupport.Standard`，否则使用 `AnsiSupport.No` 与 `ColorSystemSupport.NoColors`。创建控制台时关闭 Spectre 默认 enricher，避免 CI 环境覆盖显式能力；固定输出宽度避免自动折行；所有动态文本都经 `Markup.Escape` 转义。
+
+颜色因此固定为标准 16 色，不依赖真彩色或 256 色能力探测；声明 `xterm-256color` 的 macOS Terminal.app、Windows Terminal 与 Linux 终端都按同一规则渲染。
 
 | 元素 | 颜色 |
 | --- | --- |
@@ -425,7 +427,7 @@ bash scripts/check-vulnerabilities.sh
 
 | 版本 | 发布日期 | 主要变更 |
 | --- | --- | --- |
-| 5.0.1 | 未发布 | CLI 在交互终端下用标准 16 色 ANSI 为标签与帮助标题着色（逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
+| 5.0.1 | 未发布 | CLI 通过 Spectre.Console 标准通路在交互终端下为标签与帮助标题着色（标准 16 色，逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
 | 5.0.0 | 2026-12-31 | 严格 0/1/2/130 退出码与无堆栈错误；`--on-conflict`、私有输出事务与逐项回滚；受控遍历、隐藏/不可读报告；静态格式完整校验与自动定向；PPI 单一来源、72 PPI 回退；内存预算、资源上限与有界结果；Windows/Linux CI、Linux 性能门禁与签名标签发布。 |
 | 4.3.8 | 2026-04-12 | 修复批处理流水线并发配置；更新依赖与命令执行签名；补充 README 示例输出。 |
 

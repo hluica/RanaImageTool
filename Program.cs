@@ -1,6 +1,8 @@
 using RanaImageTool;
 using RanaImageTool.Services;
 
+using Spectre.Console;
+
 return await RunMainAsync(args).ConfigureAwait(false);
 
 static async Task<int> RunMainAsync(string[] args)
@@ -15,16 +17,9 @@ static async Task<int> RunMainAsync(string[] args)
     try
     {
         bool outputIsTerminal = !Console.IsOutputRedirected;
-        bool errorIsTerminal = !Console.IsErrorRedirected;
-        string? noColor = Environment.GetEnvironmentVariable("NO_COLOR");
-        string? term = Environment.GetEnvironmentVariable("TERM");
-        var console = new AppConsole(
-            Console.Out,
-            Console.Error,
-            outputIsTerminal,
-            errorIsTerminal,
-            ConsoleColorSupport.ShouldUseColor(outputIsTerminal, noColor, term),
-            ConsoleColorSupport.ShouldUseColor(errorIsTerminal, noColor, term));
+        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, ConsoleOutputCapabilities.DetectForStdout());
+        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, ConsoleOutputCapabilities.DetectForStderr());
+        var console = new AppConsole(stdout, stderr, outputIsTerminal);
         return await RanaImageApplication.RunAsync(args, console, cancellation.Token).ConfigureAwait(false);
     }
     finally
