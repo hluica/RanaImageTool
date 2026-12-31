@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="RanaImageTool.csproj" />
+  <Project Path="tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj" />
+  <Project Path="tests/RanaImageTool.CtrlCHelper/RanaImageTool.CtrlCHelper.csproj" />
 </Solution>
