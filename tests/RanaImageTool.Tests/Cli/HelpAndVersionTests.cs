@@ -11,7 +11,7 @@ public sealed class HelpAndVersionTests
         CliResult result = await CliTestHost.RunAsync(["--help"]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
-        Assert.Contains("RanaImageTool 5.0.0", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("RanaImageTool 5.0.1", result.StdOut, StringComparison.Ordinal);
         Assert.Contains("webp", result.StdOut, StringComparison.Ordinal);
         Assert.Contains("convert", result.StdOut, StringComparison.Ordinal);
         Assert.Contains("setppi", result.StdOut, StringComparison.Ordinal);
@@ -34,7 +34,7 @@ public sealed class HelpAndVersionTests
         string[] args = value == "h" ? [] : [value];
         CliResult result = await CliTestHost.RunAsync(args);
         Assert.Equal(0, result.ExitCode);
-        Assert.Contains("RanaImageTool 5.0.0", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("RanaImageTool 5.0.1", result.StdOut, StringComparison.Ordinal);
         Assert.Equal(string.Empty, result.StdErr);
     }
 
@@ -126,7 +126,7 @@ public sealed class HelpAndVersionTests
         CliResult result = await CliTestHost.RunAsync([option]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
-        Assert.Matches(@"^5\.0\.0(\+[0-9a-f]{40})?\r?\n?$", result.StdOut);
+        Assert.Matches(@"^5\.0\.1(\+[0-9a-f]{40})?\r?\n?$", result.StdOut);
         CliTestHost.AssertNoAnsi(result);
     }
 
