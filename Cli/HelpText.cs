@@ -8,7 +8,7 @@ public static class HelpText
     {
         return string.Join(Environment.NewLine, new[]
         {
-            "RanaImageTool 5.0.0",
+            "RanaImageTool 5.0.1",
             "",
             "A .NET CLI for batch image scanning, JPEG/WebP to PNG conversion, and PPI metadata editing.",
             "",
