@@ -1,4 +1,4 @@
-﻿using RanaImageTool.Models;
+using RanaImageTool.Models;
 using RanaImageTool.Services;
 using RanaImageTool.Settings;
 
@@ -17,7 +17,7 @@ public class JpgToPngCommand(IBatchRunner batchRunner, IImageService imageServic
         ".jpeg",
     };
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
         => await _batchRunner.RunBatchAsync(
             settings.Path,
             _supportedExtensions,

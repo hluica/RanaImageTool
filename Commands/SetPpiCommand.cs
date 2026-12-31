@@ -1,4 +1,4 @@
-﻿using RanaImageTool.Models;
+using RanaImageTool.Models;
 using RanaImageTool.Services;
 using RanaImageTool.Settings;
 
@@ -18,7 +18,7 @@ public class SetPpiCommand(IBatchRunner batchRunner, IImageService imageService)
         ".png",
     };
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, PpiSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, PpiSettings settings, CancellationToken cancellationToken)
     {
         int effectivePpi = settings.PpiValue switch
         {

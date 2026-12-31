@@ -361,3 +361,10 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local review and migration documentation
+.docs-local/
+
+# macOS metadata and local package output
+.DS_Store
+nupkg/

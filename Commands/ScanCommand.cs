@@ -1,4 +1,4 @@
-﻿using RanaImageTool.Settings;
+using RanaImageTool.Settings;
 using RanaImageTool.Utils;
 
 using Spectre.Console;
@@ -8,7 +8,7 @@ namespace RanaImageTool.Commands;
 
 public class ScanCommand : Command<BaseSettings>
 {
-    protected override int Execute(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, BaseSettings settings, CancellationToken cancellationToken)
     {
         string dir = settings.Path ?? Directory.GetCurrentDirectory();
         if (!Directory.Exists(dir))
