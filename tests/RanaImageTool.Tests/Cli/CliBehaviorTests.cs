@@ -26,6 +26,8 @@ public sealed class CliBehaviorTests
         ["convert", "--memory-budget", "16385"],
         ["scan", "--on-conflict", "fail"],
         ["scan", "--memory-budget", "1024"],
+        ["setppi", "--on-conflict", "fail"],
+        ["setppi", "--on-conflict=overwrite"],
         ["convert", "--overwrite"],
         ["trans"],
         ["webp", "extra"],

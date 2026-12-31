@@ -75,13 +75,23 @@ public sealed class HelpAndVersionTests
         }
         else
         {
-            Assert.Contains("--on-conflict", result.StdOut, StringComparison.Ordinal);
+            if (command == "setppi")
+            {
+                Assert.DoesNotContain("--on-conflict", result.StdOut, StringComparison.Ordinal);
+                Assert.DoesNotContain("fail (default)", result.StdOut, StringComparison.Ordinal);
+                Assert.DoesNotContain("overwrite", result.StdOut, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("--on-conflict", result.StdOut, StringComparison.Ordinal);
+                Assert.Contains("fail (default)", result.StdOut, StringComparison.Ordinal);
+                Assert.Contains("rename", result.StdOut, StringComparison.Ordinal);
+                Assert.Contains("overwrite", result.StdOut, StringComparison.Ordinal);
+            }
+
             Assert.Contains("--memory-budget", result.StdOut, StringComparison.Ordinal);
             Assert.Contains("64-16384", result.StdOut, StringComparison.Ordinal);
             Assert.Contains("1024", result.StdOut, StringComparison.Ordinal);
-            Assert.Contains("fail (default)", result.StdOut, StringComparison.Ordinal);
-            Assert.Contains("rename", result.StdOut, StringComparison.Ordinal);
-            Assert.Contains("overwrite", result.StdOut, StringComparison.Ordinal);
         }
 
         if (command == "setppi")

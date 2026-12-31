@@ -128,7 +128,7 @@ public sealed class ConflictPolicyTests
     }
 
     [Fact]
-    public async Task TargetSourceCrossIsRejectedForFailAndOverwriteAndResolvedByRename()
+    public async Task SetPpiSourceTargetCrossFailsAndConflictOptionIsRejected()
     {
         using var temp = new TempDirectory();
         string pngSource = OutputTestSupport.CreatePng(temp.PathOf("a.jpg"));
@@ -141,19 +141,34 @@ public sealed class ConflictPolicyTests
         Assert.Contains("source path", fail.StdErr, StringComparison.OrdinalIgnoreCase);
 
         CliResult overwrite = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300", "--on-conflict", "overwrite"]);
-        Assert.Equal(1, overwrite.ExitCode);
+        Assert.Equal(2, overwrite.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
+        Assert.Contains("--on-conflict", overwrite.StdErr, StringComparison.Ordinal);
 
         CliResult rename = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300", "--on-conflict", "rename"]);
-        Assert.Equal(0, rename.ExitCode);
-        Assert.False(File.Exists(pngSource));
-        Assert.False(File.Exists(jpegSource));
-        string pngOutput = temp.PathOf("a (1).png");
-        string jpegOutput = temp.PathOf("a (1).jpg");
-        Assert.True(File.Exists(pngOutput));
-        Assert.True(File.Exists(jpegOutput));
-        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, File.ReadAllBytes(pngOutput)[..4]);
-        Assert.Equal(new byte[] { 0xFF, 0xD8 }, File.ReadAllBytes(jpegOutput)[..2]);
+        Assert.Equal(2, rename.ExitCode);
+        Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
+        Assert.True(File.Exists(pngSource));
+        Assert.True(File.Exists(jpegSource));
+        Assert.Contains("--on-conflict", rename.StdErr, StringComparison.Ordinal);
+        OutputTestSupport.AssertNoTransactionDirectories(temp.Root);
+    }
+
+    [Fact]
+    public async Task SetPpiMismatchedExtensionTargetAlreadyExistsFailsWithZeroWrites()
+    {
+        using var temp = new TempDirectory();
+        string source = OutputTestSupport.CreatePng(temp.PathOf("a.jpg"));
+        string existing = temp.CreateTextFile("a.png", "old target");
+        string before = OutputTestSupport.Snapshot(temp.Root);
+
+        CliResult result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("[CONFLICT]", result.StdErr, StringComparison.Ordinal);
+        Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
+        Assert.True(File.Exists(source));
+        Assert.Equal("old target", File.ReadAllText(existing));
         OutputTestSupport.AssertNoTransactionDirectories(temp.Root);
     }
 
