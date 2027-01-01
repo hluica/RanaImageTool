@@ -145,17 +145,17 @@ public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console)
         if (options.Verbose)
         {
             foreach (string path in traversal.HiddenFilePaths)
-                _console.WriteErr($"[VERBOSE] skipped hidden file: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"skipped hidden file: {ConsoleText.DisplayPath(path)}");
             foreach (string path in traversal.HiddenDirectoryPaths)
-                _console.WriteErr($"[VERBOSE] skipped hidden directory: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"skipped hidden directory: {ConsoleText.DisplayPath(path)}");
             foreach (string path in traversal.SymbolicLinkPaths)
-                _console.WriteErr($"[VERBOSE] skipped symbolic link/junction: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"skipped symbolic link/junction: {ConsoleText.DisplayPath(path)}");
             foreach (string path in summary.UnreadableDirectories)
-                _console.WriteErr($"[VERBOSE] unreadable directory: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"unreadable directory: {ConsoleText.DisplayPath(path)}");
             foreach (string path in summary.UnreadableFiles)
-                _console.WriteErr($"[VERBOSE] unreadable file: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"unreadable file: {ConsoleText.DisplayPath(path)}");
             foreach (string path in summary.StaleTransactionDirectories)
-                _console.WriteErr($"[VERBOSE] leftover transaction directory: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"leftover transaction directory: {ConsoleText.DisplayPath(path)}");
         }
 
         if (summary.TotalUnreadable > 0 || summary.UnreadableDirectories.Count > 0 || summary.StaleTransactionDirectories.Count > 0)
