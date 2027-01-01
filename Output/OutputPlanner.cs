@@ -8,8 +8,7 @@ public sealed class OutputPlanner : IOutputPlanner
 
     public OutputPlan Plan(
         IReadOnlyList<PlanningInput> inputs,
-        IReadOnlyList<string> allSourcePaths,
-        ConflictPolicy policy)
+        IReadOnlyList<string> allSourcePaths)
     {
         var normalizedInputs = inputs
             .Select(input => new PlanningInput(
@@ -32,47 +31,16 @@ public sealed class OutputPlanner : IOutputPlanner
             if (inPlaceCandidate)
                 desired = input.SourcePath;
             bool duplicateSource = entries.Any(entry => OutputPath.AreSamePath(entry.SourcePath, input.SourcePath));
-            string target = desired;
+            string? reason = duplicateSource
+                ? "Duplicate input source path."
+                : CheckConflict(desired, input.SourcePath, inPlaceCandidate, sourcePaths, reservedTargets);
 
-            if (policy == ConflictPolicy.Rename)
-            {
-                if (inPlaceCandidate
-                    && !duplicateSource
-                    && !reservedTargets.Contains(desired)
-                    && !ConflictsWithAnotherSource(desired, input.SourcePath, sourcePaths))
-                {
-                    target = desired;
-                }
-                else if (!reservedTargets.Contains(desired)
-                    && !sourcePaths.Any(sourcePath => OutputPath.AreSamePath(desired, sourcePath))
-                    && OutputPath.GetEntryKind(desired) == EntryKind.Missing)
-                {
-                    target = desired;
-                }
-                else
-                {
-                    target = ChooseRenameTarget(desired, sourcePaths, reservedTargets);
-                }
-            }
-            else
-            {
-                string? reason = duplicateSource
-                    ? "Duplicate input source path."
-                    : CheckCommitPolicyConflict(
-                        desired,
-                        input.SourcePath,
-                        inPlaceCandidate,
-                        policy,
-                        sourcePaths,
-                        reservedTargets);
+            if (reason is not null)
+                conflicts.Add(new ConflictInfo(input.SourcePath, desired, reason));
 
-                if (reason is not null)
-                    conflicts.Add(new ConflictInfo(input.SourcePath, desired, reason));
-            }
-
-            bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(target, input.SourcePath);
-            entries.Add(new OutputPlanEntry(input.SourcePath, desired, target, isInPlace));
-            reservedTargets.Add(target);
+            bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(desired, input.SourcePath);
+            entries.Add(new OutputPlanEntry(input.SourcePath, desired, desired, isInPlace));
+            reservedTargets.Add(desired);
         }
 
         return new OutputPlan(entries, conflicts);
@@ -80,8 +48,7 @@ public sealed class OutputPlanner : IOutputPlanner
 
     public OutputPlan RecheckForCommit(
         IReadOnlyList<OutputPlanEntry> entries,
-        IReadOnlyList<string> allSourcePaths,
-        ConflictPolicy policy)
+        IReadOnlyList<string> allSourcePaths)
     {
         var normalizedEntries = entries
             .Select(entry => new OutputPlanEntry(
@@ -104,47 +71,16 @@ public sealed class OutputPlanner : IOutputPlanner
             if (inPlaceCandidate)
                 desired = entry.SourcePath;
             bool duplicateSource = result.Any(previous => OutputPath.AreSamePath(previous.SourcePath, entry.SourcePath));
-            string target = desired;
+            string? reason = duplicateSource
+                ? "Duplicate input source path."
+                : CheckConflict(desired, entry.SourcePath, inPlaceCandidate, sourcePaths, reservedTargets);
 
-            if (policy == ConflictPolicy.Rename)
-            {
-                if (inPlaceCandidate
-                    && !duplicateSource
-                    && !reservedTargets.Contains(desired)
-                    && !ConflictsWithAnotherSource(desired, entry.SourcePath, sourcePaths))
-                {
-                    target = desired;
-                }
-                else if (!reservedTargets.Contains(desired)
-                    && !sourcePaths.Any(sourcePath => OutputPath.AreSamePath(desired, sourcePath))
-                    && OutputPath.GetEntryKind(desired) == EntryKind.Missing)
-                {
-                    target = desired;
-                }
-                else
-                {
-                    target = ChooseRenameTarget(desired, sourcePaths, reservedTargets);
-                }
-            }
-            else
-            {
-                string? reason = duplicateSource
-                    ? "Duplicate input source path."
-                    : CheckCommitPolicyConflict(
-                        desired,
-                        entry.SourcePath,
-                        inPlaceCandidate,
-                        policy,
-                        sourcePaths,
-                        reservedTargets);
+            if (reason is not null)
+                conflicts.Add(new ConflictInfo(entry.SourcePath, desired, reason));
 
-                if (reason is not null)
-                    conflicts.Add(new ConflictInfo(entry.SourcePath, desired, reason));
-            }
-
-            bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(target, entry.SourcePath);
-            result.Add(new OutputPlanEntry(entry.SourcePath, desired, target, isInPlace));
-            reservedTargets.Add(target);
+            bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(desired, entry.SourcePath);
+            result.Add(new OutputPlanEntry(entry.SourcePath, desired, desired, isInPlace));
+            reservedTargets.Add(desired);
         }
 
         return new OutputPlan(result, conflicts);
@@ -165,11 +101,10 @@ public sealed class OutputPlanner : IOutputPlanner
         return extension[0] == '.' ? extension : "." + extension;
     }
 
-    private static string? CheckCommitPolicyConflict(
+    private static string? CheckConflict(
         string target,
         string source,
         bool inPlace,
-        ConflictPolicy policy,
         IReadOnlyList<string> allSourcePaths,
         HashSet<string> reservedTargets)
     {
@@ -195,54 +130,10 @@ public sealed class OutputPlanner : IOutputPlanner
             EntryKind.Missing => null,
             EntryKind.Inaccessible => "The existing target path cannot be inspected safely.",
             EntryKind.Directory => "The target path is an existing directory.",
-            EntryKind.Link when policy == ConflictPolicy.Fail => "The target path is an existing symbolic link or junction.",
-            EntryKind.File when policy == ConflictPolicy.Fail => "The target path already exists.",
-            EntryKind.Link when policy == ConflictPolicy.Overwrite => null,
-            EntryKind.File when policy == ConflictPolicy.Overwrite => null,
+            EntryKind.Link => "The target path is an existing symbolic link or junction.",
+            EntryKind.File => "The target path already exists.",
             _ => "The target path conflicts with an existing entry.",
         };
-    }
-
-    private static bool ConflictsWithAnotherSource(
-        string target,
-        string ownSource,
-        IReadOnlyList<string> sourcePaths)
-    {
-        foreach (string sourcePath in sourcePaths)
-        {
-            if (OutputPath.AreSamePath(target, sourcePath) && !OutputPath.AreSamePath(sourcePath, ownSource))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static string ChooseRenameTarget(
-        string desiredTarget,
-        IReadOnlyList<string> allSourcePaths,
-        HashSet<string> reservedTargets)
-    {
-        string directory = Path.GetDirectoryName(desiredTarget)
-            ?? throw new InvalidOperationException("The desired target has no parent directory.");
-        string baseName = Path.GetFileNameWithoutExtension(desiredTarget);
-        string extension = Path.GetExtension(desiredTarget);
-
-        for (int n = 1; n < int.MaxValue; n++)
-        {
-            string candidate = OutputPath.Normalize(
-                Path.Combine(directory, baseName + " (" + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" + extension));
-
-            if (reservedTargets.Contains(candidate))
-                continue;
-            if (allSourcePaths.Any(sourcePath => OutputPath.AreSamePath(candidate, sourcePath)))
-                continue;
-            if (OutputPath.GetEntryKind(candidate) != EntryKind.Missing)
-                continue;
-
-            return candidate;
-        }
-
-        throw new IOException("No free target name could be allocated.");
     }
 
     private static List<string> DistinctPaths(IEnumerable<string> paths)

@@ -27,7 +27,8 @@ public static class HelpText
             "  Commands and options are case-sensitive. Unknown options and invalid values exit with code 2.",
             "  Only standard static images are accepted. APNG, animated WebP, truncated files, CRC errors,",
             "  and trailing data after JPEG EOI or PNG IEND are rejected per item.",
-            "  webp/convert default to fail on existing targets; setppi updates matching files in place.",
+            "  Outputs stay in each source file's directory; webp/convert fail if a target already exists.",
+            "  setppi updates matching extensions in place; its mismatched-extension targets must not exist.",
             "  Input/output operations are limited to the requested root; nested symbolic links are skipped.",
             "  Unix output files are 0600 and transaction directories 0700; Windows inherits directory ACLs.",
             "  Exit codes: 0 success/no output (with warning), 1 partial/environment failure, 2 usage error, 130 cancelled.",
@@ -75,12 +76,6 @@ public static class HelpText
         lines.Add("");
         lines.Add("Options:");
         lines.Add("  -p, --path <PATH>             Directory to process recursively. Default: current directory.");
-
-        if (kind is CommandKind.Webp or CommandKind.Convert)
-        {
-            lines.Add("      --on-conflict <MODE>      fail (default), rename, or overwrite. Controls existing targets and");
-            lines.Add("                                batch/source-target collisions. rename uses 'name (n).ext'.");
-        }
 
         if (kind != CommandKind.Scan)
         {
@@ -135,12 +130,13 @@ public static class HelpText
 
         if (kind is CommandKind.Webp or CommandKind.Convert)
         {
-            lines.Add("  - Output conflicts are evaluated before processing; fail/overwrite conflicts cause zero writes.");
+            lines.Add("  - Existing targets, duplicate targets, and target/source collisions fail before writes.");
+            lines.Add("  - Outputs are never renamed or overwritten; targets are derived from the source names.");
         }
         else if (kind == CommandKind.SetPpi)
         {
-            lines.Add("  - Matching-extension files are always updated in place; no conflict policy option is accepted.");
-            lines.Add("  - Existing targets for mismatched-extension outputs fail with exit code 1 and zero writes.");
+            lines.Add("  - Matching-extension files are updated in place; existing mismatched-extension targets fail.");
+            lines.Add("  - Outputs are never renamed or overwritten; conflicts cause exit code 1 and zero writes.");
         }
         if (kind != CommandKind.Scan)
         {

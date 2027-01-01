@@ -72,7 +72,7 @@ public sealed class CancellationTests
     {
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        string target = temp.CreateTextFile("a.png", "old target");
+        string target = temp.PathOf("a.png");
         using var cts = new CancellationTokenSource();
         bool fired = false;
         var gate = new object();
@@ -88,10 +88,7 @@ public sealed class CancellationTests
             cts.Cancel();
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(
-            ["convert", "-p", temp.Root, "--on-conflict", "overwrite"],
-            observer,
-            cts.Token);
+        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer, cts.Token);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[SUCCESS]", result.StdOut, StringComparison.Ordinal);

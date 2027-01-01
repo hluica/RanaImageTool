@@ -22,7 +22,7 @@ public sealed class PermissionsAndTimestampsTests
             FsTestHelpers.SetUnixMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
 
         var planner = new OutputPlanner();
-        OutputPlan plan = planner.Plan([new PlanningInput(source, ".png", false)], [source], ConflictPolicy.Fail);
+        OutputPlan plan = planner.Plan([new PlanningInput(source, ".png", false)], [source]);
         Assert.False(plan.HasConflicts);
         OutputPlanEntry entry = Assert.Single(plan.Entries);
 
@@ -56,7 +56,7 @@ public sealed class PermissionsAndTimestampsTests
         slot.Stream.Flush(flushToDisk: true);
         await slot.Stream.DisposeAsync();
 
-        CommitResult result = await transaction.CommitAsync([slot], [source], ConflictPolicy.Fail);
+        CommitResult result = await transaction.CommitAsync([slot], [source]);
         DateTime operationEnd = DateTime.UtcNow;
 
         Assert.Equal([target], result.CommittedPaths);
@@ -99,7 +99,6 @@ public sealed class PermissionsAndTimestampsTests
     {
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        string target = temp.CreateTextFile("a.png", "old target");
         if (!OperatingSystem.IsWindows())
             FsTestHelpers.SetUnixMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
         string? aclBefore = OperatingSystem.IsWindows() ? RunIcacls(source) : null;
@@ -116,13 +115,11 @@ public sealed class PermissionsAndTimestampsTests
             throw new IOException("Injected rollback failure");
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(
-            ["convert", "-p", temp.Root, "--on-conflict", "overwrite"],
-            observer);
+        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.True(File.Exists(source));
-        Assert.Equal("old target", File.ReadAllText(target));
+        Assert.False(File.Exists(temp.PathOf("a.png")));
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(

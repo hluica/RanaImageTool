@@ -8,17 +8,9 @@ public enum CommandKind
     Scan,
 }
 
-public enum ConflictPolicy
-{
-    Fail,
-    Rename,
-    Overwrite,
-}
-
 public sealed record BatchOptions(
     CommandKind Kind,
     string RootPath,
-    ConflictPolicy ConflictPolicy,
     int MemoryBudgetMiB,
     bool IncludeHidden,
     bool Verbose,

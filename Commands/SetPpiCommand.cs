@@ -21,7 +21,6 @@ public sealed class SetPpiCommand(BatchProcessor batchProcessor) : AsyncCommand<
         var options = new BatchOptions(
             CommandKind.SetPpi,
             settings.Path,
-            ConflictPolicy.Fail,
             settings.MemoryBudgetMiB,
             settings.IncludeHidden,
             settings.Verbose,

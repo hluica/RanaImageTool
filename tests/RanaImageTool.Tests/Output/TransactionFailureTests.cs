@@ -41,26 +41,22 @@ public sealed class TransactionFailureTests
     }
 
     [Theory]
-    [InlineData("item.target-backup.after")]
     [InlineData("item.source-move.after")]
     [InlineData("item.stage-move.before")]
     [InlineData("item.source-backup-delete.before")]
-    public async Task CommitFailuresRollBackSourceAndPreviousTarget(string checkpoint)
+    public async Task CommitFailuresRollBackSourceAndLeaveNoTarget(string checkpoint)
     {
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        string target = temp.CreateTextFile("a.png", "old target");
         string before = OutputTestSupport.Snapshot(temp.Root);
         CheckpointObserver observer = ThrowingAt(checkpoint);
 
-        CliResult result = await OutputTestSupport.RunAsync(
-            ["convert", "-p", temp.Root, "--on-conflict", "overwrite"],
-            observer);
+        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
         Assert.True(File.Exists(source));
-        Assert.Equal("old target", File.ReadAllText(target));
+        Assert.False(File.Exists(temp.PathOf("a.png")));
         Assert.DoesNotContain("[SUCCESS]", result.StdOut, StringComparison.Ordinal);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
         OutputTestSupport.AssertNoTransactionDirectories(temp.Root);
@@ -83,34 +79,6 @@ public sealed class TransactionFailureTests
         Assert.True(File.Exists(source));
         Assert.False(File.Exists(temp.PathOf("a.png")));
         OutputTestSupport.AssertNoTransactionDirectories(temp.Root);
-    }
-
-    [Fact]
-    public async Task TargetBackupCleanupFailureLeavesCommittedOutputAndTransaction()
-    {
-        using var temp = new TempDirectory();
-        string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        string target = temp.CreateTextFile("a.png", "old target");
-        CheckpointObserver observer = ThrowingAt("item.target-backup-delete.before");
-
-        CliResult result = await OutputTestSupport.RunAsync(
-            ["convert", "-p", temp.Root, "--on-conflict", "overwrite"],
-            observer);
-
-        Assert.Equal(1, result.ExitCode);
-        Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
-        Assert.Contains("Committed: " + target, result.StdErr, StringComparison.Ordinal);
-        Assert.False(File.Exists(source));
-        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, File.ReadAllBytes(target)[..4]);
-        List<string> transactions = OutputTestSupport.TransactionDirectories(temp.Root);
-        string transaction = Assert.Single(transactions);
-        Assert.True(File.Exists(Path.Combine(transaction, "manifest.json")));
-        Assert.Contains("committed", File.ReadAllText(Path.Combine(transaction, "manifest.json")), StringComparison.Ordinal);
-        Assert.NotEmpty(Directory.EnumerateFiles(transaction, "*.bak"));
-
-        CliResult next = await OutputTestSupport.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
-        Assert.Equal(1, next.ExitCode);
-        Assert.Contains(transaction, next.StdErr, StringComparison.Ordinal);
     }
 
     [Fact]

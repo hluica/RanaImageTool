@@ -215,7 +215,7 @@ public sealed class BatchProcessor(
         OutputPlan plan;
         try
         {
-            plan = _outputPlanner.Plan(planningInputs, allSourcePaths, options.ConflictPolicy);
+            plan = _outputPlanner.Plan(planningInputs, allSourcePaths);
         }
         catch (Exception ex)
         {
@@ -364,7 +364,7 @@ public sealed class BatchProcessor(
         CommitResult commit;
         try
         {
-            commit = await transaction.CommitAsync(successfulSlots, allSourcePaths, options.ConflictPolicy).ConfigureAwait(false);
+            commit = await transaction.CommitAsync(successfulSlots, allSourcePaths).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
