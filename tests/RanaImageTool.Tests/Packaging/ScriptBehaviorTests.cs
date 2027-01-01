@@ -63,7 +63,7 @@ public sealed class ScriptBehaviorTests
         using var temp = new TempDirectory();
         string script = Path.Combine(Root, "scripts", "verify-release-tag.sh");
         File.WriteAllText(Path.Combine(temp.Root, "RanaImageTool.csproj"),
-            "<Project><PropertyGroup><Version>5.0.1</Version></PropertyGroup></Project>");
+            "<Project><PropertyGroup><Version>5.1.0</Version></PropertyGroup></Project>");
 
         Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "init", "--quiet")).ExitCode);
         Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "config", "user.name", "RanaImageTool Tests")).ExitCode);
@@ -73,22 +73,22 @@ public sealed class ScriptBehaviorTests
         Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "add", "RanaImageTool.csproj")).ExitCode);
         Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "commit", "-m", "initial", "--quiet")).ExitCode);
 
-        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "v5.0.1")).ExitCode);
-        ProcessResult lightweight = await PackagingTestSupport.RunAsync("bash", new[] { script, "v5.0.1" }, temp.Root);
+        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "v5.1.0")).ExitCode);
+        ProcessResult lightweight = await PackagingTestSupport.RunAsync("bash", new[] { script, "v5.1.0" }, temp.Root);
         Assert.NotEqual(0, lightweight.ExitCode);
         Assert.Contains("annotated tag", lightweight.StdErr, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "-d", "v5.0.1")).ExitCode);
+        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "-d", "v5.1.0")).ExitCode);
 
-        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "-a", "v5.0.1", "-m", "release")).ExitCode);
-        ProcessResult annotated = await PackagingTestSupport.RunAsync("bash", new[] { script, "v5.0.1" }, temp.Root);
+        Assert.Equal(0, (await PackagingTestSupport.GitAsync(temp.Root, "tag", "-a", "v5.1.0", "-m", "release")).ExitCode);
+        ProcessResult annotated = await PackagingTestSupport.RunAsync("bash", new[] { script, "v5.1.0" }, temp.Root);
         Assert.True(annotated.ExitCode == 0, $"Annotated matching tag should pass.\n{annotated.StdOut}\n{annotated.StdErr}");
-        Assert.Contains("matches project version 5.0.1", annotated.StdOut, StringComparison.Ordinal);
+        Assert.Contains("matches project version 5.1.0", annotated.StdOut, StringComparison.Ordinal);
 
         ProcessResult mismatch = await PackagingTestSupport.RunAsync("bash", new[] { script, "v5.0.2" }, temp.Root);
         Assert.NotEqual(0, mismatch.ExitCode);
         Assert.Contains("does not match project version", mismatch.StdErr, StringComparison.Ordinal);
 
-        ProcessResult uppercase = await PackagingTestSupport.RunAsync("bash", new[] { script, "V5.0.1" }, temp.Root);
+        ProcessResult uppercase = await PackagingTestSupport.RunAsync("bash", new[] { script, "V5.1.0" }, temp.Root);
         Assert.NotEqual(0, uppercase.ExitCode);
         Assert.Contains("lowercase 'v'", uppercase.StdErr, StringComparison.Ordinal);
     }

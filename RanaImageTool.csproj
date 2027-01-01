@@ -11,7 +11,7 @@
     <ToolCommandName>RanaImageTool</ToolCommandName>
     <PackageOutputPath>./nupkg</PackageOutputPath>
 
-    <Version>5.0.1</Version>
+    <Version>5.1.0</Version>
     <PackageId>RanaImageTool</PackageId>
     <Authors>hluica</Authors>
     <Description>A .NET CLI for batch image scanning, JPEG/WebP to PNG conversion, and PPI metadata editing.</Description>
