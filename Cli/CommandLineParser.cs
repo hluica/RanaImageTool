@@ -64,7 +64,6 @@ public static class CommandLineParser
         bool linear = false;
         int? fixedPpi = null;
         bool valSpecified = false;
-        ConflictPolicy onConflict = ConflictPolicy.Fail;
         int memoryBudget = 1024;
 
         for (int i = 1; i < args.Length; i++)
@@ -118,19 +117,6 @@ public static class CommandLineParser
                             fixedPpi = parsedPpi;
                             i++;
                         }
-                        break;
-                    case "--on-conflict":
-                        if (isScan || isSetPpi) return Failure("Unknown option '--on-conflict'.");
-                        if (!TryTakeValue(args, ref i, inline, out string? mode, out string? modeError))
-                            return Failure(modeError!);
-                        if (mode is not ("fail" or "rename" or "overwrite"))
-                            return Failure("Option '--on-conflict' must be one of: fail, rename, overwrite.");
-                        onConflict = mode switch
-                        {
-                            "fail" => ConflictPolicy.Fail,
-                            "rename" => ConflictPolicy.Rename,
-                            _ => ConflictPolicy.Overwrite,
-                        };
                         break;
                     case "--memory-budget":
                         if (isScan) return Failure("Unknown option '--memory-budget'.");
@@ -198,13 +184,12 @@ public static class CommandLineParser
         }
         else
         {
-            settings = new BatchSettings
+            settings = new ImageCommandSettings
             {
                 Path = path,
                 IncludeHidden = includeHidden,
                 Verbose = verbose,
                 Quiet = quiet,
-                OnConflict = onConflict,
                 MemoryBudgetMiB = memoryBudget,
             };
         }

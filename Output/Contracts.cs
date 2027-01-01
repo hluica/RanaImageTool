@@ -17,13 +17,12 @@ public sealed record OutputPlan(IReadOnlyList<OutputPlanEntry> Entries, IReadOnl
 
 public interface IOutputPlanner
 {
-    OutputPlan Plan(IReadOnlyList<PlanningInput> inputs, IReadOnlyList<string> allSourcePaths, ConflictPolicy policy);
+    OutputPlan Plan(IReadOnlyList<PlanningInput> inputs, IReadOnlyList<string> allSourcePaths);
 
     /// <summary>Re-evaluates only the successful staged entries immediately before the commit phase.</summary>
     OutputPlan RecheckForCommit(
         IReadOnlyList<OutputPlanEntry> entries,
-        IReadOnlyList<string> allSourcePaths,
-        ConflictPolicy policy);
+        IReadOnlyList<string> allSourcePaths);
 }
 
 public sealed class StageSlot
@@ -62,7 +61,7 @@ public interface IOutputTransaction : IAsyncDisposable
 {
     Task<StageSlot> CreateStageAsync(int index, string sourcePath, OutputPlanEntry plan, CancellationToken cancellationToken);
     Task DiscardStageAsync(StageSlot slot, CancellationToken cancellationToken);
-    Task<CommitResult> CommitAsync(IReadOnlyList<StageSlot> staged, IReadOnlyList<string> allSourcePaths, ConflictPolicy policy);
+    Task<CommitResult> CommitAsync(IReadOnlyList<StageSlot> staged, IReadOnlyList<string> allSourcePaths);
     Task<CleanupResult> AbortAsync();
 }
 

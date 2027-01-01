@@ -22,6 +22,8 @@ public sealed class CliBehaviorTests
         ["SCAN"],
         ["scan", "--Path"],
         ["convert", "--on-conflict", "Fail"],
+        ["convert", "--on-conflict=rename"],
+        ["webp", "--on-conflict", "fail"],
         ["convert", "--memory-budget", "63"],
         ["convert", "--memory-budget", "16385"],
         ["scan", "--on-conflict", "fail"],

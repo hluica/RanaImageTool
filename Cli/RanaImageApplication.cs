@@ -91,9 +91,9 @@ public static class RanaImageApplication
             return parsed.Kind switch
             {
                 CommandKind.Webp => await provider.GetRequiredService<WebpToPngCommand>()
-                    .RunAsync((BatchSettings)parsed.Settings!, cancellationToken).ConfigureAwait(false),
+                    .RunAsync((ImageCommandSettings)parsed.Settings!, cancellationToken).ConfigureAwait(false),
                 CommandKind.Convert => await provider.GetRequiredService<JpgToPngCommand>()
-                    .RunAsync((BatchSettings)parsed.Settings!, cancellationToken).ConfigureAwait(false),
+                    .RunAsync((ImageCommandSettings)parsed.Settings!, cancellationToken).ConfigureAwait(false),
                 CommandKind.SetPpi => await provider.GetRequiredService<SetPpiCommand>()
                     .RunAsync((PpiSettings)parsed.Settings!, cancellationToken).ConfigureAwait(false),
                 CommandKind.Scan => await provider.GetRequiredService<ScanCommand>()

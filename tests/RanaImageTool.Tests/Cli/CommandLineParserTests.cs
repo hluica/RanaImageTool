@@ -131,7 +131,7 @@ public sealed class CommandLineParserTests
     public void MemoryBudgetAcceptsBoundaries(string value)
     {
         ParsedInvocation parsed = CommandLineParser.Parse(["convert", "--memory-budget", value], Cwd);
-        var settings = Assert.IsType<BatchSettings>(parsed.Settings);
+        var settings = Assert.IsType<ImageCommandSettings>(parsed.Settings);
         Assert.Equal(int.Parse(value), settings.MemoryBudgetMiB);
     }
 
@@ -151,42 +151,24 @@ public sealed class CommandLineParserTests
     }
 
     [Theory]
-    [InlineData("fail", ConflictPolicy.Fail)]
-    [InlineData("rename", ConflictPolicy.Rename)]
-    [InlineData("overwrite", ConflictPolicy.Overwrite)]
-    public void ConflictModesAreAccepted(string mode, ConflictPolicy expected)
+    [InlineData("webp")]
+    [InlineData("convert")]
+    [InlineData("setppi")]
+    [InlineData("scan")]
+    public void AllCommandsRejectConflictPolicyOption(string command)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(["convert", "--on-conflict", mode], Cwd);
-        var settings = Assert.IsType<BatchSettings>(parsed.Settings);
-        Assert.Equal(expected, settings.OnConflict);
-    }
-
-    [Theory]
-    [InlineData("Fail")]
-    [InlineData("RENAME")]
-    [InlineData("bad")]
-    [InlineData("")]
-    public void InvalidConflictModeIsUsageError(string mode)
-    {
-        ParsedInvocation parsed = CommandLineParser.Parse(["convert", "--on-conflict", mode], Cwd);
-        Assert.Equal(CliAction.Error, parsed.Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "fail"], Cwd).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict=rename"], Cwd).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "overwrite"], Cwd).Action);
     }
 
     [Fact]
     public void ScanDoesNotAcceptBatchOnlyOptions()
     {
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", "--on-conflict", "fail"], Cwd).Action);
         Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", "--memory-budget", "1024"], Cwd).Action);
         var scan = Assert.IsType<CommonSettings>(CommandLineParser.Parse(["scan", "--include-hidden", "--verbose"], Cwd).Settings);
         Assert.True(scan.IncludeHidden);
         Assert.True(scan.Verbose);
-    }
-
-    [Fact]
-    public void SetPpiDoesNotAcceptConflictPolicyOption()
-    {
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["setppi", "--on-conflict", "fail"], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["setppi", "--on-conflict=rename"], Cwd).Action);
     }
 
     [Fact]
@@ -231,7 +213,7 @@ public sealed class CommandLineParserTests
     [Fact]
     public void MissingValueForValueOptionsIsUsageError()
     {
-        foreach (string option in new[] { "--path", "-p", "--on-conflict", "--memory-budget" })
+        foreach (string option in new[] { "--path", "-p", "--memory-budget" })
         {
             ParsedInvocation parsed = CommandLineParser.Parse(["convert", option], Cwd);
             Assert.Equal(CliAction.Error, parsed.Action);

@@ -62,11 +62,13 @@ public sealed class HelpAndVersionTests
         Assert.DoesNotContain("--allow-empty", result.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("--keep-original", result.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("--delete-originals", result.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("--on-conflict", result.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("fail (default)", result.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("name (n)", result.StdOut, StringComparison.Ordinal);
         CliTestHost.AssertNoAnsi(result);
 
         if (command == "scan")
         {
-            Assert.DoesNotContain("--on-conflict", result.StdOut, StringComparison.Ordinal);
             Assert.DoesNotContain("--memory-budget", result.StdOut, StringComparison.Ordinal);
             Assert.DoesNotContain("--val", result.StdOut, StringComparison.Ordinal);
             Assert.DoesNotContain("--linear", result.StdOut, StringComparison.Ordinal);
@@ -75,20 +77,6 @@ public sealed class HelpAndVersionTests
         }
         else
         {
-            if (command == "setppi")
-            {
-                Assert.DoesNotContain("--on-conflict", result.StdOut, StringComparison.Ordinal);
-                Assert.DoesNotContain("fail (default)", result.StdOut, StringComparison.Ordinal);
-                Assert.DoesNotContain("overwrite", result.StdOut, StringComparison.Ordinal);
-            }
-            else
-            {
-                Assert.Contains("--on-conflict", result.StdOut, StringComparison.Ordinal);
-                Assert.Contains("fail (default)", result.StdOut, StringComparison.Ordinal);
-                Assert.Contains("rename", result.StdOut, StringComparison.Ordinal);
-                Assert.Contains("overwrite", result.StdOut, StringComparison.Ordinal);
-            }
-
             Assert.Contains("--memory-budget", result.StdOut, StringComparison.Ordinal);
             Assert.Contains("64-16384", result.StdOut, StringComparison.Ordinal);
             Assert.Contains("1024", result.StdOut, StringComparison.Ordinal);

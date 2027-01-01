@@ -45,7 +45,6 @@ public sealed class MemoryBudgetTests
     private static BatchOptions ConvertOptions(string root, int budgetMiB) => new(
         CommandKind.Convert,
         root,
-        ConflictPolicy.Fail,
         budgetMiB,
         false,
         false,

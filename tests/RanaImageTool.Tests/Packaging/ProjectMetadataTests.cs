@@ -170,9 +170,9 @@ public sealed class ProjectMetadataTests
 
         foreach (string required in new[]
         {
-            "--on-conflict", "--memory-budget", "--include-hidden", "--verbose", "--quiet",
+            "--memory-budget", "--include-hidden", "--verbose", "--quiet",
             "--val", "--linear", "--path", "--help", "--version",
-            "fail", "rename", "overwrite", "64–16384", "1024", "130",
+            "64–16384", "1024", "130", "既有目标", "零写入",
         })
         {
             Assert.Contains(required, readme, StringComparison.Ordinal);
@@ -200,7 +200,9 @@ public sealed class ProjectMetadataTests
             Assert.Contains(option, readme, StringComparison.Ordinal);
 
         CliResult convertHelp = await CliTestHost.RunAsync(new[] { "convert", "--help" });
-        Assert.Contains("fail (default)", convertHelp.StdOut, StringComparison.Ordinal);
+        Assert.Contains("Existing targets", convertHelp.StdOut, StringComparison.Ordinal);
+        Assert.Contains("never renamed or overwritten", convertHelp.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("--on-conflict", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("64-16384", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Default: 1024", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Cannot combine with --quiet", convertHelp.StdOut, StringComparison.Ordinal);
