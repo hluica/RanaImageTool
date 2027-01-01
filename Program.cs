@@ -17,9 +17,11 @@ static async Task<int> RunMainAsync(string[] args)
     try
     {
         bool outputIsTerminal = !Console.IsOutputRedirected;
-        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, ConsoleOutputCapabilities.DetectForStdout());
-        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, ConsoleOutputCapabilities.DetectForStderr());
-        var console = new AppConsole(stdout, stderr, outputIsTerminal);
+        bool outputUsesColor = ConsoleOutputCapabilities.DetectForStdout();
+        bool errorUsesColor = ConsoleOutputCapabilities.DetectForStderr();
+        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, outputUsesColor);
+        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, errorUsesColor);
+        var console = new AppConsole(stdout, stderr, outputIsTerminal, outputUsesColor, errorUsesColor);
         return await RanaImageApplication.RunAsync(args, console, cancellation.Token).ConfigureAwait(false);
     }
     finally

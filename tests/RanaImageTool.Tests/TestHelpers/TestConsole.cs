@@ -59,4 +59,12 @@ public sealed class TestConsole : IAppConsole
             _stdout.Append(text).Append(Environment.NewLine);
         }
     }
+
+    public void WriteVerbose(string text)
+    {
+        lock (_gate)
+        {
+            _stderr.Append(text).Append(Environment.NewLine);
+        }
+    }
 }

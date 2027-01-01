@@ -60,18 +60,29 @@ public static class ConsoleMarkup
         ["[ERROR]"] = "red",
         ["[PARTIAL]"] = "yellow",
         ["[CANCELLED]"] = "yellow",
-        ["[VERBOSE]"] = "grey",
-        ["[CONFLICT]"] = "red",
-        ["[FAILED]"] = "red",
     };
 
-    public static string ForLine(string text)
+    public static string ForLine(string text, bool useColor)
     {
         if (TrySplitTag(text, out string tag, out string body))
+        {
+            if (useColor
+                && (string.Equals(tag, "[PARTIAL]", StringComparison.Ordinal) || string.Equals(tag, "[ERROR]", StringComparison.Ordinal))
+                && body.StartsWith(" Committed: ", StringComparison.Ordinal))
+            {
+                return FormatTag(tag)
+                    + Markup.Escape(" Committed: ")
+                    + FormatArtifactPath(body[" Committed: ".Length..]);
+            }
+
             return FormatTag(tag) + Markup.Escape(body);
+        }
 
         return Markup.Escape(text);
     }
+
+    public static string ForVerbose(string text)
+        => $"[grey]{Markup.Escape(text)}[/]";
 
     public static string ForHelp(string text)
     {
@@ -116,6 +127,37 @@ public static class ConsoleMarkup
         => TagStyles.TryGetValue(tag, out string? style)
             ? $"[{style}]{Markup.Escape(tag)}[/]"
             : Markup.Escape(tag);
+
+    private static string FormatArtifactPath(string displayPath)
+    {
+        string escaped = Markup.Escape(displayPath);
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(displayPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return escaped;
+        }
+
+        if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+            return escaped;
+
+        string uri;
+        try
+        {
+            uri = new Uri(fullPath).AbsoluteUri;
+        }
+        catch (UriFormatException)
+        {
+            return escaped;
+        }
+
+        // .NET 的 Uri 不保证转义方括号；Spectre 的 link 属性以 `]` 结束，必须自行编码。
+        uri = uri.Replace("[", "%5B", StringComparison.Ordinal).Replace("]", "%5D", StringComparison.Ordinal);
+        return $"[green underline][link={uri}]{escaped}[/][/]";
+    }
 
     private static bool IsHeading(string line)
         => line.Length > 1 && line[0] is >= 'A' and <= 'Z' && line[^1] == ':';

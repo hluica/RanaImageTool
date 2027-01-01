@@ -158,7 +158,7 @@ public sealed class BatchProcessor(
             cancellationToken.ThrowIfCancellationRequested();
             string source = files[index];
             if (options.Verbose)
-                _console.WriteErr($"[VERBOSE] start: {ConsoleText.DisplayPath(source)}");
+                _console.WriteVerbose($"{ConsoleText.DisplayPath(source)}: start");
 
             ImageHeader header;
             try
@@ -607,11 +607,11 @@ public sealed class BatchProcessor(
         if (verbose)
         {
             foreach (string path in summary.CommittedPaths)
-                _console.WriteErr($"[VERBOSE] ok: {ConsoleText.DisplayPath(path)}");
+                _console.WriteVerbose($"{ConsoleText.DisplayPath(path)}: ok");
             foreach (BatchFailure failure in summary.Failures)
             {
                 string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
-                _console.WriteErr($"[VERBOSE] failed: {ConsoleText.DisplayPath(failure.SourcePath)}{target}: {ConsoleText.DisplayPath(failure.Reason)}");
+                _console.WriteVerbose($"{ConsoleText.DisplayPath(failure.SourcePath)}{target}: failed: {ConsoleText.DisplayPath(failure.Reason)}");
                 if (failure.Exception is not null && ShouldPrintStack(failure.Exception))
                     _console.WriteErrRaw(failure.Exception.ToString() + Environment.NewLine);
             }
@@ -655,12 +655,12 @@ public sealed class BatchProcessor(
     private void WriteFailures(BatchSummary summary)
     {
         foreach (ConflictInfo conflict in summary.Conflicts)
-            _console.WriteErr($"[CONFLICT] {ConsoleText.DisplayPath(conflict.SourcePath)} -> {ConsoleText.DisplayPath(conflict.TargetPath)}: {ConsoleText.DisplayPath(conflict.Reason)}");
+            _console.WriteErr($"[ERROR] {ConsoleText.DisplayPath(conflict.SourcePath)} -> {ConsoleText.DisplayPath(conflict.TargetPath)}: {ConsoleText.DisplayPath(conflict.Reason)}");
 
         foreach (BatchFailure failure in summary.Failures)
         {
             string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
-            _console.WriteErr($"[FAILED] {ConsoleText.DisplayPath(failure.SourcePath)}{target}: {ConsoleText.DisplayPath(failure.Reason)}");
+            _console.WriteErr($"[ERROR] {ConsoleText.DisplayPath(failure.SourcePath)}{target}: {ConsoleText.DisplayPath(failure.Reason)}");
         }
     }
 }

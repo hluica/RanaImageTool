@@ -266,21 +266,23 @@ stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stder
 
 颜色因此固定为标准 16 色，不依赖真彩色或 256 色能力探测；声明 `xterm-256color` 的 macOS Terminal.app、Windows Terminal 与 Linux 终端都按同一规则渲染。
 
-| 元素 | 颜色 |
+| 元素 | 样式 |
 | --- | --- |
-| `[INFO]`、`[VERBOSE]` | 灰色 |
-| `[SUCCESS]` | 绿色 |
-| `[WARNING]`、`[PARTIAL]`、`[CANCELLED]` | 黄色 |
-| `[ERROR]`、`[CONFLICT]`、`[FAILED]` | 红色 |
+| `[INFO]` | 标签灰色 |
+| `[SUCCESS]` | 标签绿色 |
+| `[WARNING]`、`[PARTIAL]`、`[CANCELLED]` | 标签黄色 |
+| `[ERROR]`（命令错误、失败项与冲突明细） | 标签红色 |
+| `--verbose` 诊断行 | 整行灰色，不带标签（与 RanaPdfTool 的 verbose 输出一致） |
+| `[PARTIAL]`/`[ERROR]` 的 `Committed: {path}` 行 | 标签按标签色；已存在成果物路径为绿色下划线 + OSC 8 `file://` 超链接 |
 | 帮助中的节标题（`Usage:`、`Options:`、`Behavior:` 等） | 黄色 |
 | 帮助中的标签（如 `[SUCCESS]`） | 与该标签在日志中的颜色相同 |
 
-只给标签本身着色，标签后的正文保持终端默认前景色；`scan` 表格和原始堆栈不添加颜色。stdout 与 stderr 分别判断是否为 TTY：例如 stdout 重定向而 stderr 为终端时，仅 stderr 着色。
+除 `--verbose` 整行灰色与已提交成果物路径外，只给标签本身着色，标签后的正文保持终端默认前景色。失败项与冲突明细统一以 `[ERROR]` 开头。成果物链接只在交互终端、该路径实际存在且颜色启用时生成；重定向、`NO_COLOR`、`TERM=dumb`、链接不可用或路径不存在时退化为普通纯文本路径。失败项、`scan` 路径、`--verbose` 路径、帮助正文和原始堆栈不生成链接；`scan` 表格和原始堆栈不添加颜色。stdout 与 stderr 分别判断是否为 TTY：例如 stdout 重定向而 stderr 为终端时，仅 stderr 着色。
 
 - `[SUCCESS]` 只在退出码为 0 且至少提交一个最终输出时打印，并包含提交数量与耗时。
 - `[PARTIAL]` 只在部分成功（至少一个成功提交且至少一个候选失败）并返回 1 时打印，并列出全部失败项与已提交绝对路径。
 - 无匹配或全部候选失败时返回 0，stderr 输出警告并列出失败项，不打印 `[SUCCESS]`；自动化脚本必须检查目标文件，不能只看退出码。
-- `--verbose`：stderr 输出每项 start/ok/failed 事件和最终目标绝对路径；仅未预期内部异常追加完整堆栈，用法和业务错误永不追加堆栈。
+- `--verbose`：stderr 以整行灰色、不带标签的形式输出每项 `{path}: start`、`{path}: ok`、`{path}: failed` 事件和最终目标绝对路径；仅未预期内部异常追加完整堆栈，用法和业务错误永不追加堆栈。
 - `--quiet`：不抑制 `[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径或 `scan` 表格；不改变退出码。
 - 实时事件可按完成顺序输出；最终失败列表、提交清单、汇总和测试断言按输入顺序。
 
@@ -427,7 +429,7 @@ bash scripts/check-vulnerabilities.sh
 
 | 版本 | 发布日期 | 主要变更 |
 | --- | --- | --- |
-| 5.0.1 | 未发布 | CLI 通过 Spectre.Console 标准通路在交互终端下为标签与帮助标题着色（标准 16 色，逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
+| 5.0.1 | 未发布 | CLI 通过 Spectre.Console 标准通路在交互终端下为标签与帮助标题着色（标准 16 色，逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`--verbose` 整行灰色且不带标签，失败项与冲突明细统一使用 `[ERROR]`，已提交成果物路径带绿色下划线与 `file://` 超链接；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
 | 5.0.0 | 2026-12-31 | 严格 0/1/2/130 退出码与无堆栈错误；`--on-conflict`、私有输出事务与逐项回滚；受控遍历、隐藏/不可读报告；静态格式完整校验与自动定向；PPI 单一来源、72 PPI 回退；内存预算、资源上限与有界结果；Windows/Linux CI、Linux 性能门禁与签名标签发布。 |
 | 4.3.8 | 2026-04-12 | 修复批处理流水线并发配置；更新依赖与命令执行签名；补充 README 示例输出。 |
 

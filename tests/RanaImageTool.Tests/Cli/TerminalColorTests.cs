@@ -10,7 +10,9 @@ namespace RanaImageTool.Tests.Cli;
 [Trait("Category", "CLI")]
 public sealed class TerminalColorTests
 {
-    private static readonly Regex AnsiStyle = new("\u001b\\[[0-9;]*m", RegexOptions.CultureInvariant);
+    private static readonly Regex AnsiStyle = new(
+        "\\x1B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07\\x1B]*(?:\\x07|\\x1B\\\\))",
+        RegexOptions.CultureInvariant);
 
     [Theory]
     [InlineData(true, null, "xterm-256color", false)]
@@ -34,21 +36,107 @@ public sealed class TerminalColorTests
     [InlineData("[ERROR]", "red")]
     [InlineData("[PARTIAL]", "yellow")]
     [InlineData("[CANCELLED]", "yellow")]
-    [InlineData("[VERBOSE]", "grey")]
-    [InlineData("[CONFLICT]", "red")]
-    [InlineData("[FAILED]", "red")]
     public void TagMarkupUsesSpectreStyles(string tag, string style)
     {
-        Assert.Equal($"[{style}]{Markup.Escape(tag)}[/] sample", ConsoleMarkup.ForLine(tag + " sample"));
+        Assert.Equal($"[{style}]{Markup.Escape(tag)}[/] sample", ConsoleMarkup.ForLine(tag + " sample", useColor: true));
+    }
+
+    [Fact]
+    public void VerboseLinesAreGreyForTheWholeLineAndHaveNoTag()
+    {
+        using var writer = new StringWriter();
+        var console = new AppConsole(
+            ConsoleOutputFactory.Create(new StringWriter(), useColor: false),
+            ConsoleOutputFactory.Create(writer, useColor: true),
+            errorUsesColor: true);
+
+        console.WriteVerbose("/tmp/a.png: ok");
+
+        string output = writer.ToString();
+        Assert.Contains("\u001b[", output, StringComparison.Ordinal);
+        Assert.Equal("/tmp/a.png: ok" + Environment.NewLine, StripAnsi(output));
+        Assert.DoesNotContain("[VERBOSE]", output, StringComparison.Ordinal);
+        Assert.Equal($"[grey]{Markup.Escape("/tmp/a.png: ok")}[/]", ConsoleMarkup.ForVerbose("/tmp/a.png: ok"));
+
+        using var plainWriter = new StringWriter();
+        var plain = new AppConsole(
+            ConsoleOutputFactory.Create(new StringWriter(), useColor: false),
+            ConsoleOutputFactory.Create(plainWriter, useColor: false));
+        plain.WriteVerbose("/tmp/a.png: ok");
+        Assert.Equal("/tmp/a.png: ok" + Environment.NewLine, plainWriter.ToString());
+        Assert.DoesNotContain("\u001b", plainWriter.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void UnknownTagsAndMarkupCharactersAreEscaped()
     {
-        Assert.Equal(Markup.Escape("[DEBUG] sample"), ConsoleMarkup.ForLine("[DEBUG] sample"));
+        Assert.Equal(Markup.Escape("[DEBUG] sample"), ConsoleMarkup.ForLine("[DEBUG] sample", useColor: true));
         Assert.Equal(
             $"[grey]{Markup.Escape("[INFO]")}[/] {Markup.Escape("[red]not markup[/]")}",
-            ConsoleMarkup.ForLine("[INFO] [red]not markup[/]"));
+            ConsoleMarkup.ForLine("[INFO] [red]not markup[/]", useColor: true));
+    }
+
+    [Fact]
+    public void ExistingCommittedPathsGetUnderlinedFileLinksOnlyWithColor()
+    {
+        using var temp = new TempDirectory();
+        string file = temp.CreateTextFile("a [b] c.png", "x");
+        string line = "[PARTIAL] Committed: " + file;
+
+        string coloredMarkup = ConsoleMarkup.ForLine(line, useColor: true);
+        Assert.Contains("[green underline][link=file://", coloredMarkup, StringComparison.Ordinal);
+        Assert.Contains("%20", coloredMarkup, StringComparison.Ordinal);
+        Assert.Contains("%5B", coloredMarkup, StringComparison.Ordinal);
+        Assert.Contains("%5D", coloredMarkup, StringComparison.Ordinal);
+
+        string plainMarkup = ConsoleMarkup.ForLine(line, useColor: false);
+        Assert.DoesNotContain("[link=", plainMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("[green underline]", plainMarkup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MissingCommittedPathsAreNotLinked()
+    {
+        using var temp = new TempDirectory();
+        string line = "[PARTIAL] Committed: " + temp.PathOf("missing.png");
+
+        string markup = ConsoleMarkup.ForLine(line, useColor: true);
+
+        Assert.DoesNotContain("[link=", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("[green underline]", markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CommittedPathLineEmitsFileLinkOnlyOnInteractiveErr()
+    {
+        using var temp = new TempDirectory();
+        string file = temp.CreateTextFile("a b.png", "x");
+        string line = "[PARTIAL] Committed: " + file;
+
+        using var coloredWriter = new StringWriter();
+        var colored = new AppConsole(
+            ConsoleOutputFactory.Create(new StringWriter(), useColor: false),
+            ConsoleOutputFactory.Create(coloredWriter, useColor: true),
+            outputIsTerminal: false,
+            outputUsesColor: false,
+            errorUsesColor: true);
+        colored.WriteErr(line);
+        string coloredText = coloredWriter.ToString();
+        Assert.Contains("file://", coloredText, StringComparison.Ordinal);
+        Assert.Contains("a%20b.png", coloredText, StringComparison.Ordinal);
+        Assert.Contains("\u001b[", coloredText, StringComparison.Ordinal);
+        Assert.Equal(line + Environment.NewLine, StripAnsi(coloredText));
+
+        using var plainWriter = new StringWriter();
+        var plain = new AppConsole(
+            ConsoleOutputFactory.Create(new StringWriter(), useColor: false),
+            ConsoleOutputFactory.Create(plainWriter, useColor: false),
+            outputIsTerminal: false,
+            outputUsesColor: false,
+            errorUsesColor: false);
+        plain.WriteErr(line);
+        Assert.Equal(line + Environment.NewLine, plainWriter.ToString());
+        Assert.DoesNotContain("\u001b", plainWriter.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,7 +259,12 @@ public sealed class TerminalColorTests
         using var error = new StringWriter();
         IAnsiConsole stdout = ConsoleOutputFactory.Create(output, outputColor);
         IAnsiConsole stderr = ConsoleOutputFactory.Create(error, errorColor);
-        var console = new AppConsole(stdout, stderr, outputIsTerminal: outputColor);
+        var console = new AppConsole(
+            stdout,
+            stderr,
+            outputIsTerminal: outputColor,
+            outputUsesColor: outputColor,
+            errorUsesColor: errorColor);
         int exitCode = await RanaImageApplication.RunAsync(args, console);
         return (exitCode, output.ToString(), error.ToString());
     }

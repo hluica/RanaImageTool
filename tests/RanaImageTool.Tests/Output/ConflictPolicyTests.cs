@@ -17,7 +17,7 @@ public sealed class ConflictPolicyTests
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
-        Assert.Contains("[CONFLICT]", result.StdErr, StringComparison.Ordinal);
+        Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
         Assert.DoesNotContain("[SUCCESS]", result.StdOut, StringComparison.Ordinal);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
         Assert.True(File.Exists(source));
@@ -165,7 +165,7 @@ public sealed class ConflictPolicyTests
         CliResult result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("[CONFLICT]", result.StdErr, StringComparison.Ordinal);
+        Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
         Assert.True(File.Exists(source));
         Assert.Equal("old target", File.ReadAllText(existing));

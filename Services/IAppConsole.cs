@@ -12,12 +12,15 @@ public interface IAppConsole
     void WriteOutRaw(string text);
     void WriteErrRaw(string text);
     void WriteHelp(string text);
+    void WriteVerbose(string text);
 }
 
 public sealed class AppConsole(
     IAnsiConsole output,
     IAnsiConsole error,
-    bool outputIsTerminal = false) : IAppConsole
+    bool outputIsTerminal = false,
+    bool outputUsesColor = false,
+    bool errorUsesColor = false) : IAppConsole
 {
     private readonly IAnsiConsole _output = output;
     private readonly IAnsiConsole _error = error;
@@ -29,7 +32,7 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            Write(_output, ConsoleMarkup.ForLine(text), text);
+            Write(_output, ConsoleMarkup.ForLine(text, outputUsesColor), text);
         }
     }
 
@@ -37,7 +40,7 @@ public sealed class AppConsole(
     {
         lock (_gate)
         {
-            Write(_error, ConsoleMarkup.ForLine(text), text);
+            Write(_error, ConsoleMarkup.ForLine(text, errorUsesColor), text);
         }
     }
 
@@ -46,6 +49,14 @@ public sealed class AppConsole(
         lock (_gate)
         {
             Write(_output, ConsoleMarkup.ForHelp(text), text);
+        }
+    }
+
+    public void WriteVerbose(string text)
+    {
+        lock (_gate)
+        {
+            Write(_error, ConsoleMarkup.ForVerbose(text), text);
         }
     }
 
