@@ -17,6 +17,7 @@ public sealed class BatchProcessor(
     IFileTreeWalker walker,
     IOperationObserver observer,
     IAppConsole console,
+    IProgressUi progress,
     RecyclableMemoryStreamManager streamManager)
 {
     private const long ExtraBilledBytes = 4L * 1024 * 1024;
@@ -26,6 +27,7 @@ public sealed class BatchProcessor(
     private readonly IFileTreeWalker _walker = walker;
     private readonly IOperationObserver _observer = observer;
     private readonly IAppConsole _console = console;
+    private readonly IProgressUi _progress = progress;
     private readonly RecyclableMemoryStreamManager _streamManager = streamManager;
 
     private sealed record PreparedCandidate(int Index, ImageHeader Header, OutputPlanEntry Plan, long BilledBytes);
@@ -33,6 +35,10 @@ public sealed class BatchProcessor(
     public async Task<BatchSummary> ExecuteAsync(BatchOptions options, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
+        bool showProgress = ProgressUiExtensions.ShouldShow(options.Quiet, options.Verbose);
+        VerboseReporter? verboseReporter = options.Verbose && !options.Quiet
+            ? new VerboseReporter(_console)
+            : null;
         var summary = new BatchSummary
         {
             Kind = options.Kind,
@@ -41,7 +47,7 @@ public sealed class BatchProcessor(
         if (cancellationToken.IsCancellationRequested)
         {
             summary.Cancelled = true;
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -57,9 +63,11 @@ public sealed class BatchProcessor(
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             summary.EnvironmentFailure = true;
-            failures.Add(new BatchFailure(options.RootPath, null, $"Invalid root path: {ex.Message}", true, ex));
+            var failure = new BatchFailure(options.RootPath, null, $"Invalid root path: {ex.Message}", true, ex);
+            failures.Add(failure);
+            verboseReporter?.ReportFailure(failure);
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -77,21 +85,27 @@ public sealed class BatchProcessor(
         TraversalResult traversal;
         try
         {
-            traversal = await _walker.WalkAsync(root, extensions, options.IncludeHidden, cancellationToken).ConfigureAwait(false);
+            traversal = await _progress.RunStageAsync(
+                showProgress,
+                "Scanning",
+                null,
+                _ => _walker.WalkAsync(root, extensions, options.IncludeHidden, cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
         catch (Exception ex)
         {
             summary.EnvironmentFailure = true;
-            failures.Add(new BatchFailure(root, null, $"Failed to scan the root directory: {ex.Message}", true, ex));
+            var failure = new BatchFailure(root, null, $"Failed to scan the root directory: {ex.Message}", true, ex);
+            failures.Add(failure);
+            verboseReporter?.ReportFailure(failure);
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -113,7 +127,7 @@ public sealed class BatchProcessor(
         {
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -122,7 +136,7 @@ public sealed class BatchProcessor(
             summary.EnvironmentFailure = true;
             failures.Add(new BatchFailure(root, null, traversal.RootError, true));
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -132,7 +146,7 @@ public sealed class BatchProcessor(
             foreach (string directory in traversal.StaleTransactionDirectories)
                 failures.Add(new BatchFailure(directory, null, "Leftover transaction directory requires manual recovery or removal before processing.", true));
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -146,69 +160,93 @@ public sealed class BatchProcessor(
         if (files.Count == 0)
         {
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
         var validHeaders = new List<(int Index, ImageHeader Header, string SourcePath, string TargetExtension, bool AllowInPlace)>();
         var planningInputs = new List<PlanningInput>();
 
-        for (int index = 0; index < files.Count; index++)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            string source = files[index];
-            if (options.Verbose)
-                _console.WriteVerbose($"{ConsoleText.DisplayPath(source)}: start");
+            await _progress.RunStageAsync(
+                showProgress,
+                "Inspecting",
+                files.Count,
+                async handle =>
+                {
+                    for (int index = 0; index < files.Count; index++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            string source = files[index];
+                            ImageHeader header;
+                            try
+                            {
+                                _observer.Checkpoint("header", source);
+                                header = await _imageProcessor.ReadHeaderAsync(source, cancellationToken).ConfigureAwait(false);
+                                cancellationToken.ThrowIfCancellationRequested();
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                throw;
+                            }
+                            catch (Exception ex)
+                            {
+                                var failure = new BatchFailure(source, null, $"Input could not be read: {ex.Message}", false, ex);
+                                failures.Add(failure);
+                                verboseReporter?.ReportFailure(failure);
+                                continue;
+                            }
 
-            ImageHeader header;
-            try
-            {
-                _observer.Checkpoint("header", source);
-                header = await _imageProcessor.ReadHeaderAsync(source, cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            catch (OperationCanceledException)
-            {
-                summary.Cancelled = true;
-                FinalizeSummary(summary, failures, envFailures, budget, options);
-                Report(summary, options, stopwatch.Elapsed);
-                return summary;
-            }
-            catch (Exception ex)
-            {
-                failures.Add(new BatchFailure(source, null, $"Input could not be read: {ex.Message}", false, ex));
-                continue;
-            }
+                            if (!_imageProcessor.IsFormatAllowed(options.Kind, header.Format))
+                            {
+                                var failure = new BatchFailure(
+                                    source,
+                                    null,
+                                    $"Input content is {SupportedExtensions.DisplayFormat(ToExtension(header.Format))}, which is not allowed for this command.",
+                                    false);
+                                failures.Add(failure);
+                                verboseReporter?.ReportFailure(failure);
+                                continue;
+                            }
 
-            if (!_imageProcessor.IsFormatAllowed(options.Kind, header.Format))
-            {
-                failures.Add(new BatchFailure(
-                    source,
-                    null,
-                    $"Input content is {SupportedExtensions.DisplayFormat(ToExtension(header.Format))}, which is not allowed for this command.",
-                    false));
-                continue;
-            }
+                            string targetExtension = _imageProcessor.ResolveTargetExtension(options.Kind, header.Format, Path.GetExtension(source));
+                            bool allowInPlace = options.Kind == CommandKind.SetPpi
+                                && string.Equals(Path.GetExtension(source), targetExtension, StringComparison.OrdinalIgnoreCase);
+                            validHeaders.Add((index, header, source, targetExtension, allowInPlace));
+                            planningInputs.Add(new PlanningInput(source, targetExtension, allowInPlace));
+                        }
+                        finally
+                        {
+                            handle.Advance();
+                        }
+                    }
 
-            string targetExtension = _imageProcessor.ResolveTargetExtension(options.Kind, header.Format, Path.GetExtension(source));
-            bool allowInPlace = options.Kind == CommandKind.SetPpi
-                && string.Equals(Path.GetExtension(source), targetExtension, StringComparison.OrdinalIgnoreCase);
-            validHeaders.Add((index, header, source, targetExtension, allowInPlace));
-            planningInputs.Add(new PlanningInput(source, targetExtension, allowInPlace));
+                    return true;
+                }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            summary.Cancelled = true;
+            FinalizeSummary(summary, failures, envFailures, budget, options);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
+            return summary;
         }
 
         if (cancellationToken.IsCancellationRequested)
         {
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
         if (validHeaders.Count == 0)
         {
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -220,9 +258,11 @@ public sealed class BatchProcessor(
         catch (Exception ex)
         {
             summary.EnvironmentFailure = true;
-            failures.Add(new BatchFailure(root, null, $"Failed to plan outputs: {ex.Message}", true, ex));
+            var failure = new BatchFailure(root, null, $"Failed to plan outputs: {ex.Message}", true, ex);
+            failures.Add(failure);
+            verboseReporter?.ReportFailure(failure);
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -232,11 +272,13 @@ public sealed class BatchProcessor(
             foreach (ConflictInfo conflict in plan.Conflicts)
             {
                 summary.Conflicts.Add(conflict);
-                failures.Add(new BatchFailure(conflict.SourcePath, conflict.TargetPath, conflict.Reason, true));
+                var failure = new BatchFailure(conflict.SourcePath, conflict.TargetPath, conflict.Reason, true);
+                failures.Add(failure);
+                verboseReporter?.ReportFailure(failure);
             }
 
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -249,7 +291,9 @@ public sealed class BatchProcessor(
         {
             if (!planBySource.TryGetValue(valid.SourcePath, out OutputPlanEntry? entry))
             {
-                failures.Add(new BatchFailure(valid.SourcePath, null, "Output planner did not return a target for this input.", true));
+                var failure = new BatchFailure(valid.SourcePath, null, "Output planner did not return a target for this input.", true);
+                failures.Add(failure);
+                verboseReporter?.ReportFailure(failure);
                 summary.EnvironmentFailure = true;
                 continue;
             }
@@ -261,7 +305,9 @@ public sealed class BatchProcessor(
             }
             catch (OverflowException)
             {
-                failures.Add(new BatchFailure(valid.SourcePath, entry.TargetPath, "Image dimensions overflow the memory estimate.", false));
+                var failure = new BatchFailure(valid.SourcePath, entry.TargetPath, "Image dimensions overflow the memory estimate.", false);
+                failures.Add(failure);
+                verboseReporter?.ReportFailure(failure);
                 continue;
             }
 
@@ -275,14 +321,14 @@ public sealed class BatchProcessor(
         {
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
         if (prepared.Count == 0)
         {
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -291,12 +337,38 @@ public sealed class BatchProcessor(
         await using IOutputTransaction transaction = _transactionFactory.Create();
         try
         {
-            await Parallel.ForEachAsync(
-                prepared,
-                new ParallelOptions { MaxDegreeOfParallelism = workerCount, CancellationToken = cancellationToken },
-                async (candidate, token) =>
+            await _progress.RunStageAsync(
+                showProgress,
+                "Processing",
+                prepared.Count,
+                async handle =>
                 {
-                    await ProcessCandidateAsync(candidate, options, budget, allSourcePaths, files, staged, failures, envFailures, transaction, token).ConfigureAwait(false);
+                    await Parallel.ForEachAsync(
+                        prepared,
+                        new ParallelOptions { MaxDegreeOfParallelism = workerCount, CancellationToken = cancellationToken },
+                        async (candidate, token) =>
+                        {
+                            try
+                            {
+                                await ProcessCandidateAsync(
+                                    candidate,
+                                    options,
+                                    budget,
+                                    allSourcePaths,
+                                    files,
+                                    staged,
+                                    failures,
+                                    envFailures,
+                                    transaction,
+                                    token,
+                                    verboseReporter).ConfigureAwait(false);
+                            }
+                            finally
+                            {
+                                handle.Advance();
+                            }
+                        }).ConfigureAwait(false);
+                    return true;
                 }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -306,7 +378,7 @@ public sealed class BatchProcessor(
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
         catch (Exception ex)
@@ -316,7 +388,7 @@ public sealed class BatchProcessor(
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after an unexpected processing error.", true));
             envFailures.Add(new BatchFailure(root, null, $"Unexpected processing failure: {ex.Message}", true, ex));
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -330,7 +402,7 @@ public sealed class BatchProcessor(
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -341,7 +413,7 @@ public sealed class BatchProcessor(
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs.", true));
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -357,21 +429,47 @@ public sealed class BatchProcessor(
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
         CommitResult commit;
         try
         {
-            commit = await transaction.CommitAsync(successfulSlots, allSourcePaths).ConfigureAwait(false);
+            commit = await _progress.RunStageAsync(
+                showProgress,
+                "Committing",
+                successfulSlots.Count,
+                async handle => await transaction.CommitAsync(
+                    successfulSlots,
+                    allSourcePaths,
+                    item =>
+                    {
+                        handle.Advance();
+                        if (verboseReporter is null)
+                            return;
+
+                        if (item.Committed)
+                        {
+                            verboseReporter.ReportCommitted(item.TargetPath ?? item.SourcePath);
+                        }
+                        else
+                        {
+                            verboseReporter.ReportFailure(new BatchFailure(
+                                item.SourcePath,
+                                item.TargetPath,
+                                item.Reason ?? "Commit failed.",
+                                true,
+                                item.Exception));
+                        }
+                    }).ConfigureAwait(false)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             summary.EnvironmentFailure = true;
             failures.Add(new BatchFailure(root, null, $"Commit failed: {ex.Message}", true, ex));
             FinalizeSummary(summary, failures, envFailures, budget, options);
-            Report(summary, options, stopwatch.Elapsed);
+            Report(summary, options, stopwatch.Elapsed, verboseReporter);
             return summary;
         }
 
@@ -411,7 +509,7 @@ public sealed class BatchProcessor(
             summary.EnvironmentFailure = true;
 
         FinalizeSummary(summary, failures, envFailures, budget, options);
-        Report(summary, options, stopwatch.Elapsed);
+        Report(summary, options, stopwatch.Elapsed, verboseReporter);
         return summary;
     }
 
@@ -425,16 +523,20 @@ public sealed class BatchProcessor(
         ConcurrentBag<BatchFailure> failures,
         ConcurrentBag<BatchFailure> envFailures,
         IOutputTransaction transaction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        VerboseReporter? verbose)
     {
         string source = candidate.Header.SourcePath;
+        verbose?.ReportStarted(source);
         if (candidate.BilledBytes > budget.CapacityBytes)
         {
-            failures.Add(new BatchFailure(
+            var failure = new BatchFailure(
                 source,
                 candidate.Plan.TargetPath,
                 $"Image memory estimate {candidate.BilledBytes} bytes exceeds memory budget {budget.CapacityBytes} bytes for {ConsoleText.DisplayPath(source)}.",
-                false));
+                false);
+            failures.Add(failure);
+            verbose?.ReportFailure(failure);
             return;
         }
 
@@ -448,7 +550,9 @@ public sealed class BatchProcessor(
 
             if (candidate.Header.FileLength > int.MaxValue)
             {
-                failures.Add(new BatchFailure(source, candidate.Plan.TargetPath, "Source file is too large for the in-memory reader.", false));
+                var failure = new BatchFailure(source, candidate.Plan.TargetPath, "Source file is too large for the in-memory reader.", false);
+                failures.Add(failure);
+                verbose?.ReportFailure(failure);
                 return;
             }
 
@@ -480,12 +584,16 @@ public sealed class BatchProcessor(
             }
             catch (ImageValidationException ex)
             {
-                failures.Add(new BatchFailure(source, candidate.Plan.TargetPath, ex.Message, false, ex));
+                var failure = new BatchFailure(source, candidate.Plan.TargetPath, ex.Message, false, ex);
+                failures.Add(failure);
+                verbose?.ReportFailure(failure);
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                failures.Add(new BatchFailure(source, candidate.Plan.TargetPath, $"Input could not be read: {ex.Message}", false, ex));
+                var failure = new BatchFailure(source, candidate.Plan.TargetPath, $"Input could not be read: {ex.Message}", false, ex);
+                failures.Add(failure);
+                verbose?.ReportFailure(failure);
                 return;
             }
 
@@ -509,7 +617,9 @@ public sealed class BatchProcessor(
                 }
                 catch (ImageValidationException ex)
                 {
-                    failures.Add(new BatchFailure(source, candidate.Plan.TargetPath, ex.Message, false, ex));
+                    var failure = new BatchFailure(source, candidate.Plan.TargetPath, ex.Message, false, ex);
+                    failures.Add(failure);
+                    verbose?.ReportFailure(failure);
                     return;
                 }
 
@@ -544,7 +654,9 @@ public sealed class BatchProcessor(
             }
             catch (Exception ex)
             {
-                envFailures.Add(new BatchFailure(source, candidate.Plan.TargetPath, $"Output staging or validation failed: {ex.Message}", true, ex));
+                var failure = new BatchFailure(source, candidate.Plan.TargetPath, $"Output staging or validation failed: {ex.Message}", true, ex);
+                envFailures.Add(failure);
+                verbose?.ReportFailure(failure);
             }
         }
         finally
@@ -562,7 +674,9 @@ public sealed class BatchProcessor(
                 }
                 catch (Exception ex)
                 {
-                    envFailures.Add(new BatchFailure(source, candidate.Plan.TargetPath, $"Failed to discard a failed stage: {ex.Message}", true, ex));
+                    var failure = new BatchFailure(source, candidate.Plan.TargetPath, $"Failed to discard a failed stage: {ex.Message}", true, ex);
+                    envFailures.Add(failure);
+                    verbose?.ReportFailure(failure);
                 }
             }
         }
@@ -593,7 +707,7 @@ public sealed class BatchProcessor(
         summary.Failures.AddRange(all);
     }
 
-    private void Report(BatchSummary summary, BatchOptions options, TimeSpan elapsed)
+    private void Report(BatchSummary summary, BatchOptions options, TimeSpan elapsed, VerboseReporter? verboseReporter)
     {
         bool verbose = options.Verbose && !options.Quiet;
         if (summary.Cancelled)
@@ -604,17 +718,12 @@ public sealed class BatchProcessor(
             return;
         }
 
-        if (verbose)
+        if (verbose && verboseReporter is not null)
         {
             foreach (string path in summary.CommittedPaths)
-                _console.WriteVerbose($"{ConsoleText.DisplayPath(path)}: ok");
+                verboseReporter.ReportCommitted(path);
             foreach (BatchFailure failure in summary.Failures)
-            {
-                string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
-                _console.WriteVerbose($"{ConsoleText.DisplayPath(failure.SourcePath)}{target}: failed: {ConsoleText.DisplayPath(failure.Reason)}");
-                if (failure.Exception is not null && ShouldPrintStack(failure.Exception))
-                    _console.WriteErrRaw(failure.Exception.ToString() + Environment.NewLine);
-            }
+                verboseReporter.ReportFailure(failure);
         }
 
         if (summary.ExitCode == 0 && summary.CommittedCount > 0)
@@ -661,6 +770,47 @@ public sealed class BatchProcessor(
         {
             string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
             _console.WriteErr($"[ERROR] {ConsoleText.DisplayPath(failure.SourcePath)}{target}: {ConsoleText.DisplayPath(failure.Reason)}");
+        }
+    }
+
+    /// <summary>Tracks verbose item events so realtime diagnostics are not duplicated by the final report.</summary>
+    private sealed class VerboseReporter(IAppConsole console)
+    {
+        private readonly object _gate = new();
+        private readonly HashSet<string> _started = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _committed = new(StringComparer.Ordinal);
+        private readonly HashSet<BatchFailure> _failed = new();
+
+        public void ReportStarted(string source)
+        {
+            lock (_gate)
+            {
+                if (_started.Add(source))
+                    console.WriteVerbose($"{ConsoleText.DisplayPath(source)}: start");
+            }
+        }
+
+        public void ReportCommitted(string path)
+        {
+            lock (_gate)
+            {
+                if (_committed.Add(path))
+                    console.WriteVerbose($"{ConsoleText.DisplayPath(path)}: ok");
+            }
+        }
+
+        public void ReportFailure(BatchFailure failure)
+        {
+            lock (_gate)
+            {
+                if (!_failed.Add(failure))
+                    return;
+
+                string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
+                console.WriteVerbose($"{ConsoleText.DisplayPath(failure.SourcePath)}{target}: failed: {ConsoleText.DisplayPath(failure.Reason)}");
+                if (failure.Exception is not null && ShouldPrintStack(failure.Exception))
+                    console.WriteErrRaw(failure.Exception.ToString() + Environment.NewLine);
+            }
         }
     }
 }

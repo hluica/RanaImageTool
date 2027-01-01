@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using RanaImageTool;
+using RanaImageTool.Services;
 
 using Xunit;
 
@@ -14,10 +15,11 @@ public static class CliTestHost
         string[] args,
         CancellationToken cancellationToken = default,
         Action<IServiceCollection>? configureServices = null,
-        bool terminal = false)
+        bool terminal = false,
+        IProgressUi? progressUi = null)
     {
         var console = new TestConsole(terminal);
-        int exitCode = await RanaImageApplication.RunAsync(args, console, cancellationToken, configureServices);
+        int exitCode = await RanaImageApplication.RunAsync(args, console, cancellationToken, configureServices, progressUi);
         return new CliResult(exitCode, console.StdOut, console.StdErr);
     }
 

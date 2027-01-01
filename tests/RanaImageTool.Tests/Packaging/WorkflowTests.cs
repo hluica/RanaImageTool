@@ -109,9 +109,9 @@ public sealed class WorkflowTests
         Assert.DoesNotContain("release-signing-key.asc", release, StringComparison.Ordinal);
         Assert.Contains("dotnet restore RanaImageTool.slnx --locked-mode", package, StringComparison.Ordinal);
         Assert.Contains("dotnet pack RanaImageTool.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true", package, StringComparison.Ordinal);
-        Assert.Contains("bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.1.0.nupkg 5.1.0 \"$GITHUB_SHA\"", package, StringComparison.Ordinal);
-        Assert.Contains("sha256sum RanaImageTool.5.1.0.nupkg", package, StringComparison.Ordinal);
-        Assert.Contains("sha256sum -c RanaImageTool.5.1.0.nupkg.sha256", package, StringComparison.Ordinal);
+        Assert.Contains("bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.0.nupkg 5.2.0 \"$GITHUB_SHA\"", package, StringComparison.Ordinal);
+        Assert.Contains("sha256sum RanaImageTool.5.2.0.nupkg", package, StringComparison.Ordinal);
+        Assert.Contains("sha256sum -c RanaImageTool.5.2.0.nupkg.sha256", package, StringComparison.Ordinal);
         Assert.Contains("actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9", package, StringComparison.Ordinal);
 
         int verifyTag = package.IndexOf("scripts/verify-release-tag.sh", StringComparison.Ordinal);
@@ -119,19 +119,19 @@ public sealed class WorkflowTests
         int signature = package.IndexOf("git/tags/$tag_sha", StringComparison.Ordinal);
         int pack = package.IndexOf("dotnet pack RanaImageTool.csproj", StringComparison.Ordinal);
         int verifyPackage = package.IndexOf("scripts/verify-nupkg.sh", StringComparison.Ordinal);
-        int checksum = package.IndexOf("sha256sum -c RanaImageTool.5.1.0.nupkg.sha256", StringComparison.Ordinal);
+        int checksum = package.IndexOf("sha256sum -c RanaImageTool.5.2.0.nupkg.sha256", StringComparison.Ordinal);
         int upload = package.IndexOf("actions/upload-artifact@", StringComparison.Ordinal);
         Assert.True(verifyTag >= 0 && license > verifyTag && signature > license && pack > signature && verifyPackage > pack && checksum > verifyPackage && upload > checksum);
 
         Assert.Contains("needs: package", publish, StringComparison.Ordinal);
         Assert.Contains("contents: write", publish, StringComparison.Ordinal);
         Assert.Contains("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", publish, StringComparison.Ordinal);
-        Assert.Contains("sha256sum -c RanaImageTool.5.1.0.nupkg.sha256", publish, StringComparison.Ordinal);
+        Assert.Contains("sha256sum -c RanaImageTool.5.2.0.nupkg.sha256", publish, StringComparison.Ordinal);
         Assert.Contains("softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5", publish, StringComparison.Ordinal);
         Assert.Contains("tag_name: ${{ github.ref_name }}", publish, StringComparison.Ordinal);
         Assert.Contains("fail_on_unmatched_files: true", publish, StringComparison.Ordinal);
-        Assert.Contains("release-assets/RanaImageTool.5.1.0.nupkg", publish, StringComparison.Ordinal);
-        Assert.Contains("release-assets/RanaImageTool.5.1.0.nupkg.sha256", publish, StringComparison.Ordinal);
+        Assert.Contains("release-assets/RanaImageTool.5.2.0.nupkg", publish, StringComparison.Ordinal);
+        Assert.Contains("release-assets/RanaImageTool.5.2.0.nupkg.sha256", publish, StringComparison.Ordinal);
 
         string readme = Read("README.md");
         Assert.Contains("`Test (windows-latest)`", readme, StringComparison.Ordinal);

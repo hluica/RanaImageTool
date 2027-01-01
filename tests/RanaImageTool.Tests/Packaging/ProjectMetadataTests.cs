@@ -29,11 +29,11 @@ public sealed class ProjectMetadataTests
 
     [Fact]
     [Trait("Category", "Packaging")]
-    public void Csproj_DeclaresExact501MetadataAndVersion()
+    public void Csproj_DeclaresExact502MetadataAndVersion()
     {
         XDocument project = LoadXml("RanaImageTool.csproj");
         Assert.Equal("net10.0", Property(project, "TargetFramework"));
-        Assert.Equal("5.1.0", Property(project, "Version"));
+        Assert.Equal("5.2.0", Property(project, "Version"));
         Assert.Equal("true", Property(project, "PackAsTool"));
         Assert.Equal("RanaImageTool", Property(project, "ToolCommandName"));
         Assert.Equal("RanaImageTool", Property(project, "PackageId"));
@@ -124,7 +124,7 @@ public sealed class ProjectMetadataTests
         Assert.Contains(".DS_Store", gitignore, StringComparison.Ordinal);
         Assert.Contains("nupkg/", gitignore, StringComparison.Ordinal);
 
-        foreach (string ignored in new[] { ".docs-local/review.md", ".DS_Store", "nupkg/RanaImageTool.5.1.0.nupkg" })
+        foreach (string ignored in new[] { ".docs-local/review.md", ".DS_Store", "nupkg/RanaImageTool.5.2.0.nupkg" })
         {
             ProcessResult result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", ignored);
             Assert.True(result.ExitCode == 0, $"Expected to be ignored by .gitignore: {ignored}");
@@ -157,6 +157,9 @@ public sealed class ProjectMetadataTests
         Assert.Contains("72 PPI", readme, StringComparison.Ordinal);
         Assert.Contains("`-v` 只表示版本", readme, StringComparison.Ordinal);
         Assert.Contains("匹配扩展名保留", readme, StringComparison.Ordinal);
+        Assert.Contains("### 进度显示", readme, StringComparison.Ordinal);
+        Assert.Contains("AutoClear(true)", readme, StringComparison.Ordinal);
+        Assert.Contains("不能对包含动态进度的原始流做 ANSI 剥离后与纯文本输出逐字比较", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("trans", readme, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("RanaImageTool trans", readme, StringComparison.OrdinalIgnoreCase);
 
@@ -206,6 +209,7 @@ public sealed class ProjectMetadataTests
         Assert.Contains("64-16384", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Default: 1024", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Cannot combine with --quiet", convertHelp.StdOut, StringComparison.Ordinal);
+        Assert.Contains("no progress", convertHelp.StdOut, StringComparison.Ordinal);
 
         CliResult ppiHelp = await CliTestHost.RunAsync(new[] { "setppi", "--help" });
         Assert.Contains("1 to 65535", ppiHelp.StdOut, StringComparison.Ordinal);
@@ -216,6 +220,7 @@ public sealed class ProjectMetadataTests
         CliResult scanHelp = await CliTestHost.RunAsync(new[] { "scan", "--help" });
         Assert.Contains("extension only", scanHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Count includes unreadable files", scanHelp.StdOut, StringComparison.Ordinal);
+        Assert.Contains("List skipped/unreadable paths", scanHelp.StdOut, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -261,7 +266,7 @@ public sealed class ProjectMetadataTests
         Assert.Equal(0, head.ExitCode);
         string commit = head.StdOut.Trim();
         string version = RanaImageTool.RanaImageApplication.GetVersion();
-        Assert.Matches(@"^5\.1\.0\+[0-9a-f]{40}$", version);
+        Assert.Matches(@"^5\.2\.0\+[0-9a-f]{40}$", version);
         Assert.EndsWith("+" + commit, version, StringComparison.Ordinal);
     }
 }

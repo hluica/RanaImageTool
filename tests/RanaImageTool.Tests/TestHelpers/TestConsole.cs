@@ -4,11 +4,14 @@ using RanaImageTool.Services;
 
 namespace RanaImageTool.Tests.TestHelpers;
 
+public sealed record TestConsoleEvent(string Stream, string Text);
+
 public sealed class TestConsole : IAppConsole
 {
     private readonly object _gate = new();
     private readonly StringBuilder _stdout = new();
     private readonly StringBuilder _stderr = new();
+    private readonly List<TestConsoleEvent> _events = [];
 
     public TestConsole(bool isTerminal = false)
     {
@@ -19,12 +22,14 @@ public sealed class TestConsole : IAppConsole
 
     public string StdOut { get { lock (_gate) return _stdout.ToString(); } }
     public string StdErr { get { lock (_gate) return _stderr.ToString(); } }
+    public IReadOnlyList<TestConsoleEvent> Events { get { lock (_gate) return _events.ToList(); } }
 
     public void WriteOut(string text)
     {
         lock (_gate)
         {
             _stdout.Append(text).Append(Environment.NewLine);
+            _events.Add(new TestConsoleEvent("out", text));
         }
     }
 
@@ -33,6 +38,7 @@ public sealed class TestConsole : IAppConsole
         lock (_gate)
         {
             _stderr.Append(text).Append(Environment.NewLine);
+            _events.Add(new TestConsoleEvent("err", text));
         }
     }
 
@@ -41,6 +47,7 @@ public sealed class TestConsole : IAppConsole
         lock (_gate)
         {
             _stdout.Append(text);
+            _events.Add(new TestConsoleEvent("out", text));
         }
     }
 
@@ -49,6 +56,7 @@ public sealed class TestConsole : IAppConsole
         lock (_gate)
         {
             _stderr.Append(text);
+            _events.Add(new TestConsoleEvent("err", text));
         }
     }
 
@@ -57,6 +65,7 @@ public sealed class TestConsole : IAppConsole
         lock (_gate)
         {
             _stdout.Append(text).Append(Environment.NewLine);
+            _events.Add(new TestConsoleEvent("out", text));
         }
     }
 
@@ -65,6 +74,7 @@ public sealed class TestConsole : IAppConsole
         lock (_gate)
         {
             _stderr.Append(text).Append(Environment.NewLine);
+            _events.Add(new TestConsoleEvent("err", text));
         }
     }
 }

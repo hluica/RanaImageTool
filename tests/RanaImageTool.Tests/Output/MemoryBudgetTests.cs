@@ -23,6 +23,7 @@ public sealed class MemoryBudgetTests
         var services = new ServiceCollection();
         services.AddSingleton(console);
         services.AddSingleton<IAppConsole>(console);
+        services.AddSingleton<IProgressUi>(NullProgressUi.Instance);
         services.AddSingleton<IOperationObserver>(observer ?? NullOperationObserver.Instance);
         services.AddSingleton(_ => new RecyclableMemoryStreamManager(new RecyclableMemoryStreamManager.Options
         {

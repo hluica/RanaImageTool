@@ -41,6 +41,14 @@ public sealed record CommitFailure(
     string Reason,
     Exception? Exception = null);
 
+/// <summary>Final per-item commit outcome; delivered once for every item that enters commit attempt.</summary>
+public sealed record CommitItemResult(
+    string SourcePath,
+    string? TargetPath,
+    bool Committed,
+    string? Reason = null,
+    Exception? Exception = null);
+
 public sealed class CommitResult
 {
     public List<OutputPlanEntry> FinalEntries { get; } = [];
@@ -61,7 +69,10 @@ public interface IOutputTransaction : IAsyncDisposable
 {
     Task<StageSlot> CreateStageAsync(int index, string sourcePath, OutputPlanEntry plan, CancellationToken cancellationToken);
     Task DiscardStageAsync(StageSlot slot, CancellationToken cancellationToken);
-    Task<CommitResult> CommitAsync(IReadOnlyList<StageSlot> staged, IReadOnlyList<string> allSourcePaths);
+    Task<CommitResult> CommitAsync(
+        IReadOnlyList<StageSlot> staged,
+        IReadOnlyList<string> allSourcePaths,
+        Action<CommitItemResult>? onItemCompleted = null);
     Task<CleanupResult> AbortAsync();
 }
 

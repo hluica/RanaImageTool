@@ -19,13 +19,31 @@ static async Task<int> RunMainAsync(string[] args)
         bool outputIsTerminal = !Console.IsOutputRedirected;
         bool outputUsesColor = ConsoleOutputCapabilities.DetectForStdout();
         bool errorUsesColor = ConsoleOutputCapabilities.DetectForStderr();
-        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, outputUsesColor);
-        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, errorUsesColor);
+        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, outputUsesColor, interactive: outputIsTerminal);
+        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, errorUsesColor, interactive: !Console.IsErrorRedirected);
         var console = new AppConsole(stdout, stderr, outputIsTerminal, outputUsesColor, errorUsesColor);
-        return await RanaImageApplication.RunAsync(args, console, cancellation.Token).ConfigureAwait(false);
+        IProgressUi progressUi = ProgressUiFactory.CreateForStdout(
+            Console.Out,
+            outputIsTerminal,
+            outputUsesColor,
+            GetTerminalWidth());
+        return await RanaImageApplication.RunAsync(args, console, cancellation.Token, progressUi: progressUi).ConfigureAwait(false);
     }
     finally
     {
         Console.CancelKeyPress -= handler;
+    }
+}
+
+static int GetTerminalWidth()
+{
+    try
+    {
+        int width = Console.WindowWidth;
+        return width > 0 ? width : 80;
+    }
+    catch
+    {
+        return 80;
     }
 }
