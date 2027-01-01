@@ -5,14 +5,16 @@ using RanaImageTool.Scanning;
 
 namespace RanaImageTool.Services;
 
-public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console)
+public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console, IProgressUi progress)
 {
     private readonly IFileTreeWalker _walker = walker;
     private readonly IAppConsole _console = console;
+    private readonly IProgressUi _progress = progress;
 
     public async Task<ScanSummary> ExecuteAsync(ScanOptions options, CancellationToken cancellationToken)
     {
         var summary = new ScanSummary();
+        bool showProgress = ProgressUiExtensions.ShouldShow(options.Quiet, options.Verbose);
         if (cancellationToken.IsCancellationRequested)
         {
             summary.Cancelled = true;
@@ -38,7 +40,11 @@ public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console)
         TraversalResult traversal;
         try
         {
-            traversal = await _walker.WalkAsync(root, SupportedExtensions.Scan, options.IncludeHidden, cancellationToken).ConfigureAwait(false);
+            traversal = await _progress.RunStageAsync(
+                showProgress,
+                "Scanning",
+                null,
+                _ => _walker.WalkAsync(root, SupportedExtensions.Scan, options.IncludeHidden, cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -71,49 +77,72 @@ public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console)
         summary.UnreadableDirectories.AddRange(traversal.UnreadableDirectories);
         summary.StaleTransactionDirectories.AddRange(traversal.StaleTransactionDirectories);
 
-        foreach (TraversedFile file in traversal.Files.OrderBy(f => f.FullPath, StringComparer.Ordinal))
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            string extension = Path.GetExtension(file.FullPath);
-            bool readable;
-            try
-            {
-                await using var stream = new FileStream(
-                    file.FullPath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    1,
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
-                readable = true;
-            }
-            catch (OperationCanceledException)
-            {
-                summary.Cancelled = true;
-                _console.WriteErr("[CANCELLED] Operation cancelled.");
-                return summary;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                readable = false;
-            }
+            await _progress.RunStageAsync(
+                showProgress,
+                "Checking files",
+                traversal.Files.Count,
+                async handle =>
+                {
+                    foreach (TraversedFile file in traversal.Files.OrderBy(f => f.FullPath, StringComparer.Ordinal))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            string extension = Path.GetExtension(file.FullPath);
+                            bool readable;
+                            try
+                            {
+                                await using var stream = new FileStream(
+                                    file.FullPath,
+                                    FileMode.Open,
+                                    FileAccess.Read,
+                                    FileShare.ReadWrite | FileShare.Delete,
+                                    1,
+                                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+                                readable = true;
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                throw;
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                readable = false;
+                            }
 
-            if (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
-            {
-                summary.JpegCount++;
-                if (!readable) { summary.JpegUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
-            }
-            else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
-            {
-                summary.PngCount++;
-                if (!readable) { summary.PngUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
-            }
-            else if (extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
-            {
-                summary.WebPCount++;
-                if (!readable) { summary.WebPUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
-            }
+                            if (extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                                || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                            {
+                                summary.JpegCount++;
+                                if (!readable) { summary.JpegUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                            }
+                            else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+                            {
+                                summary.PngCount++;
+                                if (!readable) { summary.PngUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                            }
+                            else if (extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
+                            {
+                                summary.WebPCount++;
+                                if (!readable) { summary.WebPUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                            }
+                        }
+                        finally
+                        {
+                            handle.Advance();
+                        }
+                    }
+
+                    return true;
+                }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            summary.Cancelled = true;
+            _console.WriteErr("[CANCELLED] Operation cancelled.");
+            return summary;
         }
 
         if (cancellationToken.IsCancellationRequested)

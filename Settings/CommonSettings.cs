@@ -15,10 +15,10 @@ public class CommonSettings : CommandSettings
     public bool IncludeHidden { get; set; }
 
     [CommandOption("--verbose")]
-    [Description("Write per-item start/ok/failed diagnostics to stderr. Mutually exclusive with --quiet.")]
+    [Description("Write per-item diagnostics to stderr (real-time start/failed/ok for batch commands; skipped/unreadable paths for scan); disables dynamic progress. Mutually exclusive with --quiet.")]
     public bool Verbose { get; set; }
 
     [CommandOption("--quiet")]
-    [Description("Suppress INFO/SUCCESS/progress and WARNING messages. Mutually exclusive with --verbose.")]
+    [Description("Suppress INFO/SUCCESS/dynamic progress and WARNING messages. Mutually exclusive with --verbose.")]
     public bool Quiet { get; set; }
 }

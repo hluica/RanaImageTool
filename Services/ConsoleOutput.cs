@@ -32,12 +32,13 @@ public static class ConsoleOutputCapabilities
 /// <summary>按 Spectre.Console 标准通路创建 stdout/stderr 控制台。</summary>
 public static class ConsoleOutputFactory
 {
-    public static IAnsiConsole Create(TextWriter writer, bool useColor)
+    public static IAnsiConsole Create(TextWriter writer, bool useColor, bool interactive = false)
     {
         IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
         {
             Ansi = useColor ? AnsiSupport.Yes : AnsiSupport.No,
             ColorSystem = useColor ? ColorSystemSupport.Standard : ColorSystemSupport.NoColors,
+            Interactive = interactive ? InteractionSupport.Yes : InteractionSupport.No,
             Out = new AnsiConsoleOutput(writer),
             // 禁用默认 enricher：GitHub Actions 等环境的默认探测会覆盖显式设置的 ANSI 能力。
             Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
@@ -45,6 +46,22 @@ public static class ConsoleOutputFactory
 
         // 一条事件占一个物理行：固定宽度，避免 Spectre 按默认终端宽度折行。
         console.Profile.Width = int.MaxValue;
+        return console;
+    }
+
+    /// <summary>Creates the transient progress console with an explicit terminal width.</summary>
+    public static IAnsiConsole CreateProgress(TextWriter writer, bool useColor, int terminalWidth)
+    {
+        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = useColor ? AnsiSupport.Yes : AnsiSupport.No,
+            ColorSystem = useColor ? ColorSystemSupport.Standard : ColorSystemSupport.NoColors,
+            Interactive = useColor ? InteractionSupport.Yes : InteractionSupport.No,
+            Out = new AnsiConsoleOutput(writer),
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
+        });
+
+        console.Profile.Width = terminalWidth > 0 ? terminalWidth : 80;
         return console;
     }
 }

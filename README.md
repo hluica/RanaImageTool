@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/hluica/RanaImageTool)](https://github.com/hluica/RanaImageTool/releases/latest)
 
-RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录、在 JPEG/WebP 与 PNG 之间转换，以及编辑 JPEG/PNG 的 PPI 元数据。5.1.0 只接受标准静态图片，并对输出冲突、事务回滚、分辨率来源和内存预算提供明确契约。
+RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录、在 JPEG/WebP 与 PNG 之间转换，以及编辑 JPEG/PNG 的 PPI 元数据。5.2.0 只接受标准静态图片，并对输出冲突、事务回滚、分辨率来源和内存预算提供明确契约。
 
 > [!IMPORTANT]
 > Windows 与 Linux 是发布门禁平台；macOS 不在必需 CI 检查中。发布包只通过 GitHub Release 提供，不发布到 NuGet.org。
@@ -15,6 +15,7 @@ RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录
 - `webp`：把静态 WebP 转换为静态 PNG，成功提交后删除源文件。
 - `convert`：把静态 JPEG 转换为静态 PNG，成功提交后删除源文件。
 - `setppi`：修改 JPEG/PNG 的 PPI 元数据，不重编码像素；可按固定值或按显示宽度线性计算。
+- 交互终端进度：在保留全部稳定日志的同时显示扫描、检查、暂存与提交阶段进度；重定向和脚本环境保持纯文本。
 
 ## 系统要求
 
@@ -27,16 +28,16 @@ RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录
 
 ### 从 GitHub Release 安装
 
-1. 从 [GitHub Releases](https://github.com/hluica/RanaImageTool/releases) 下载 `RanaImageTool.5.1.0.nupkg` 与 `RanaImageTool.5.1.0.nupkg.sha256`。
-2. 在下载目录校验 SHA-256：`sha256sum -c RanaImageTool.5.1.0.nupkg.sha256`（Linux）或 `shasum -a 256 -c RanaImageTool.5.1.0.nupkg.sha256`（macOS/兼容环境）。
+1. 从 [GitHub Releases](https://github.com/hluica/RanaImageTool/releases) 下载 `RanaImageTool.5.2.0.nupkg` 与 `RanaImageTool.5.2.0.nupkg.sha256`。
+2. 在下载目录校验 SHA-256：`sha256sum -c RanaImageTool.5.2.0.nupkg.sha256`（Linux）或 `shasum -a 256 -c RanaImageTool.5.2.0.nupkg.sha256`（macOS/兼容环境）。
 3. 安装并检查版本：
 
 ```bash
-dotnet tool install --global RanaImageTool --add-source <下载目录> --version 5.1.0
+dotnet tool install --global RanaImageTool --add-source <下载目录> --version 5.2.0
 RanaImageTool --version
 ```
 
-有 Git 提交信息的构建应输出 `5.1.0+<40 位小写提交哈希>`。
+有 Git 提交信息的构建应输出 `5.2.0+<40 位小写提交哈希>`。
 
 ### 从源码构建
 
@@ -44,7 +45,7 @@ RanaImageTool --version
 dotnet restore RanaImageTool.slnx --locked-mode
 dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
 dotnet pack RanaImageTool.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
-dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.1.0
+dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.2.0
 ```
 
 本地生成的 `nupkg/` 不参与发布；发布包由 CI 从干净 checkout 构建。
@@ -68,8 +69,8 @@ RanaImageTool --version | -v
 | `-p, --path <PATH>` | 当前工作目录 | 必须存在且可读的目录；根目录本身是符号链接或目录联接时解析到目标。递归处理子目录。 |
 | `--memory-budget <INT>` | `1024` | 单位 MiB，范围 64–16384（含端点）；详见“内存预算与并发”。 |
 | `--include-hidden` | 关闭 | 纳入 Hidden/System 文件与目录；根内符号链接和目录联接始终跳过。 |
-| `--verbose` | 关闭 | 在 stderr 输出逐项进度、最终目标和内部异常的完整堆栈（仅未预期内部异常）。 |
-| `--quiet` | 关闭 | 抑制 stdout 的 INFO/SUCCESS/进度和 stderr 的 WARNING；不抑制错误、失败项、部分成功、取消信息、已提交路径和 scan 表格。 |
+| `--verbose` | 关闭 | 转换类命令在 stderr 输出实时逐项诊断（`start`、`ok`、`failed`）；`scan` 列出跳过项和不可读路径；均不显示动态进度。仅未预期内部异常追加完整堆栈。 |
+| `--quiet` | 关闭 | 抑制 stdout 的 INFO/SUCCESS/动态进度和 stderr 的 WARNING；不抑制错误、失败项、部分成功、取消信息、已提交路径和 scan 表格。 |
 
 `--verbose` 与 `--quiet` 互斥，同时出现返回 2。`--memory-budget` 不被 `scan` 接受。
 
@@ -256,11 +257,36 @@ PNG pHYs 回写使用 `round(effectivePpi / 0.0254)`：72 PPI 对应 2835 ppm，
 
 ## 输出、日志与退出码
 
-stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。stdout 与 stderr 各自在是交互终端时通过 Spectre.Console 标准通路以标准 16 色为标签着色；`NO_COLOR` 非空、`TERM=dumb` 或该流被重定向时不输出任何 ANSI 控制序列、进度条或旋转指示。剥离 ANSI 后与纯文本输出逐字一致。路径中的控制字符显示为 `U+XXXX`。
+stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stderr 写 `[WARNING]`、`[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径和详细信息。stdout 与 stderr 各自在是交互终端时通过 Spectre.Console 标准通路以标准 16 色为标签着色；`NO_COLOR` 非空、`TERM=dumb` 或该流被重定向时不输出任何 ANSI 控制序列、进度条或旋转指示，这些场景的稳定输出与纯文本模式逐字一致。启用动态进度的交互 stdout 还会包含进度帧和光标控制序列，因此不能对包含动态进度的原始流做 ANSI 剥离后与纯文本输出逐字比较；稳定日志的内容、顺序和通道不变。路径中的控制字符显示为 `U+XXXX`。
+
+### 进度显示
+
+满足全部条件时，命令在现有 v5 稳定输出之上**叠加**阶段进度；进度条只写 stdout，不替换、不删除、不合并任何阶段日志、警告、错误、汇总、失败列表或 `scan` 表格：
+
+1. stdout 是交互终端（不是重定向）；
+2. stdout 允许 ANSI/颜色（`NO_COLOR` 为空且 `TERM` 不为 `dumb`）；
+3. 命令没有 `--quiet`；
+4. 命令没有 `--verbose`；
+5. 阶段有可展示进度（确定阶段总数大于 0；不确定阶段在开始时显示 spinner）。
+
+stderr 是否为 TTY、`NO_COLOR` 或 `TERM` 不改变 stdout 是否显示进度；stdout 被重定向时即使 stderr 是终端也不会在 stderr 补画进度。help/version、参数错误和没有可展示阶段的情况不启动进度。
+
+| 命令 | 阶段 | 进度计数 |
+| --- | --- | --- |
+| `webp`、`convert`、`setppi` | `Scanning` | 不确定 spinner，包住目录遍历；结束后照常输出 `[INFO] Scan complete...` |
+| `webp`、`convert`、`setppi` | `Inspecting` | 总数 = 待检查文件数；每个文件检查结束计数一次，成功、不可读和格式不符都计数 |
+| `webp`、`convert`、`setppi` | `Processing` | 总数 = 已准备候选数；预算超限、读取/解码/暂存/校验失败都计数 |
+| `webp`、`convert`、`setppi` | `Committing` | 总数 = 暂存成功项数；按事务逐项提交结果计数，成功、回滚失败或被前项停止都计数一次 |
+| `scan` | `Scanning` | 不确定 spinner，包住目录遍历 |
+| `scan` | `Checking files` | 总数 = 遍历到的匹配文件数；不可读文件也计数 |
+
+进度以阶段为粒度：前一阶段日志写完后才进入 live 区域，阶段结束、取消或异常时先清理 live 区域，再写后续阶段日志或 `[CANCELLED]`；live 期间不写稳定日志，不嵌套进度阶段。默认使用 `AutoClear(true)` 的临时进度区域，最终屏幕只保留原有稳定日志，不保留额外的完成进度行。进度条只使用标准 16 色：处理中/未完成黄色、完成绿色、余量灰色；不使用真彩色、256 色或 Windows 主题色。ETA 是近似值，不能作为业务判断依据；不做单文件内部的字节级或像素级进度。
+
+`--verbose` 关闭动态进度，以完整保留实时 stderr 诊断；`--quiet` 关闭动态进度并抑制 INFO/SUCCESS/WARNING。进度是表现层：进度启动或刷新失败不会记入候选失败，也不会改变文件事务结果、失败列表或退出码。
 
 ### 终端颜色与帮助
 
-终端输出通过项目已使用的 Spectre.Console 标准通路呈现：组合根为 stdout 与 stderr 分别创建 `IAnsiConsole`，交互终端且未设置 `NO_COLOR`、`TERM` 不为 `dumb` 时使用 `AnsiSupport.Yes` 与 `ColorSystemSupport.Standard`，否则使用 `AnsiSupport.No` 与 `ColorSystemSupport.NoColors`。创建控制台时关闭 Spectre 默认 enricher，避免 CI 环境覆盖显式能力；固定输出宽度避免自动折行；所有动态文本都经 `Markup.Escape` 转义。
+终端输出通过项目已使用的 Spectre.Console 标准通路呈现：组合根为 stdout 与 stderr 分别创建 `IAnsiConsole`，交互终端且未设置 `NO_COLOR`、`TERM` 不为 `dumb` 时使用 `AnsiSupport.Yes` 与 `ColorSystemSupport.Standard`，否则使用 `AnsiSupport.No` 与 `ColorSystemSupport.NoColors`。创建控制台时关闭 Spectre 默认 enricher，避免 CI 环境覆盖显式能力；日志控制台固定输出宽度避免自动折行，进度控制台按实际终端宽度布局且阶段结束后不改变日志宽度或光标状态；所有动态文本都经 `Markup.Escape` 转义。
 
 颜色因此固定为标准 16 色，不依赖真彩色或 256 色能力探测；声明 `xterm-256color` 的 macOS Terminal.app、Windows Terminal 与 Linux 终端都按同一规则渲染。
 
@@ -272,17 +298,19 @@ stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stder
 | `[ERROR]`（命令错误、失败项与冲突明细） | 标签红色 |
 | `--verbose` 诊断行 | 整行灰色，不带标签（与 RanaPdfTool 的 verbose 输出一致） |
 | `[PARTIAL]`/`[ERROR]` 的 `Committed: {path}` 行 | 标签按标签色；已存在成果物路径为绿色下划线 + OSC 8 `file://` 超链接 |
+| 阶段进度条 | 处理中/未完成黄色、完成绿色、余量灰色；仅标准 16 色；只在交互 stdout 且颜色允许时显示，阶段结束清除 |
 | 帮助中的节标题（`Usage:`、`Options:`、`Behavior:` 等） | 黄色 |
 | 帮助中的标签（如 `[SUCCESS]`） | 与该标签在日志中的颜色相同 |
 
-除 `--verbose` 整行灰色与已提交成果物路径外，只给标签本身着色，标签后的正文保持终端默认前景色。失败项与冲突明细统一以 `[ERROR]` 开头。成果物链接只在交互终端、该路径实际存在且颜色启用时生成；重定向、`NO_COLOR`、`TERM=dumb`、链接不可用或路径不存在时退化为普通纯文本路径。失败项、`scan` 路径、`--verbose` 路径、帮助正文和原始堆栈不生成链接；`scan` 表格和原始堆栈不添加颜色。stdout 与 stderr 分别判断是否为 TTY：例如 stdout 重定向而 stderr 为终端时，仅 stderr 着色。
+除 `--verbose` 整行灰色、已提交成果物路径与阶段进度条外，只给标签本身着色，标签后的正文保持终端默认前景色。失败项与冲突明细统一以 `[ERROR]` 开头。成果物链接只在交互终端、该路径实际存在且颜色启用时生成；重定向、`NO_COLOR`、`TERM=dumb`、链接不可用或路径不存在时退化为普通纯文本路径。失败项、`scan` 路径、`--verbose` 路径、帮助正文和原始堆栈不生成链接；`scan` 表格和原始堆栈不添加颜色。stdout 与 stderr 分别判断是否为 TTY：例如 stdout 重定向而 stderr 为终端时，仅 stderr 着色；进度条同样只依据 stdout 能力。
 
 - `[SUCCESS]` 只在退出码为 0 且至少提交一个最终输出时打印，并包含提交数量与耗时。
 - `[PARTIAL]` 只在部分成功（至少一个成功提交且至少一个候选失败）并返回 1 时打印，并列出全部失败项与已提交绝对路径。
 - 无匹配或全部候选失败时返回 0，stderr 输出警告并列出失败项，不打印 `[SUCCESS]`；自动化脚本必须检查目标文件，不能只看退出码。
-- `--verbose`：stderr 以整行灰色、不带标签的形式输出每项 `{path}: start`、`{path}: ok`、`{path}: failed` 事件和最终目标绝对路径；仅未预期内部异常追加完整堆栈，用法和业务错误永不追加堆栈。
-- `--quiet`：不抑制 `[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径或 `scan` 表格；不改变退出码。
-- 实时事件可按完成顺序输出；最终失败列表、提交清单、汇总和测试断言按输入顺序。
+- `--verbose`：不显示动态进度；stderr 以整行灰色、不带标签的形式输出实时逐项诊断和最终目标绝对路径：候选进入暂存/校验阶段时写 `{source}: start`；候选在头部检查、输出规划或处理阶段失败时立即写 `{source}[ -> {target}]: failed: {reason}`（预处理失败没有 `start`）；事务逐项提交成功写 `{target}: ok`，提交或回滚失败写 `{source} -> {target}: failed: {reason}`。仅未预期内部异常追加完整堆栈，用法和业务错误永不追加堆栈。
+- `scan --verbose` 不显示动态进度；表格输出完成后，按隐藏文件、隐藏目录、符号链接/联接、不可读目录、不可读文件、遗留事务目录的顺序在 stderr 列出路径。
+- `--quiet`：关闭动态进度，不抑制 `[ERROR]`、`[PARTIAL]`、`[CANCELLED]`、失败项、已提交路径或 `scan` 表格；不改变退出码。
+- `start`、`failed`、`ok` 按进入处理或提交完成的顺序实时输出；最终失败列表、提交清单、汇总和测试断言按输入顺序。
 
 ### 转换类命令（`webp`、`convert`、`setppi`）
 
@@ -335,7 +363,8 @@ stdout 写 `[INFO]`、`[SUCCESS]`、TTY 下的进度和 `scan` 结果表；stder
 | 空结果/全部失败/部分失败主要靠退出码 0/1 混合 | 转换类命令无匹配或全部候选失败 = 0 + 警告且无输出；部分成功 = 1；环境/事务失败 = 1；`scan` 不可读 = 1 | 脚本检查目标文件/警告，不能只看退出码；为部分成功写 1 分支 |
 | Unix 输出文件继承新文件默认权限（通常 0644） | Unix 输出 0600，事务目录 0700；Windows 继承目录 ACL | 需要共享读取的流程在上层显式设置权限；不要依赖其他用户可读 |
 | 只按 CPU 数限制并发，全量缓冲，无内存参数 | 三条命令都完整解码验证（`setppi` 不重编码）；按 `input + 32B × pixel + 4MiB` 计费，默认 1024 MiB，`--memory-budget` 64–16384 MiB；单项超预算失败 | 大图批处理按需提高 `--memory-budget`；不要同时在外部占用大量内存 |
-| 进度/异常直接走静态 console；无声控/NO_COLOR 契约 | 注入 console；非 TTY 无 ANSI/进度；`--quiet`/`--verbose` 固定语义 | 更新依赖旧日志/进度格式的脚本与终端捕获 |
+| 进度/异常直接走静态 console；无声控/NO_COLOR 契约 | 注入 console；非 TTY/`NO_COLOR`/`TERM=dumb` 无 ANSI/进度；交互 stdout 在保留全部稳定日志的同时显示阶段级临时进度条（`--quiet`/`--verbose` 关闭动态层），`--quiet`/`--verbose` 固定语义 | 更新依赖旧日志/进度格式的脚本与终端捕获 |
+| `--verbose` 的 `start`/`ok`/`failed` 全部在阶段结束后集中输出 | 进入处理阶段写 `start`，处理失败立即写 `failed`，提交逐项写 `ok`/`failed`；最终失败列表仍按输入顺序 | 实时诊断按完成顺序解析；不要依赖跨流固定行序 |
 | 仅 Windows 由 tag + 手动发布；无测试门禁 | Windows/Linux CI 必需；仅 `v*` 标签发布；无手动发布入口 | 改为推送签名标签发布；删除旧手动发布流程 |
 
 常用迁移命令：
@@ -385,7 +414,7 @@ dotnet test tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj -c Release --no
 # 许可、漏洞与包校验
 bash scripts/check-sixlabors-license.sh sixlabors.lic
 bash scripts/check-vulnerabilities.sh
-bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.1.0.nupkg 5.1.0
+bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.0.nupkg 5.2.0
 ```
 
 测试运行时生成全部图片夹具，不依赖仓库中的二进制夹具、真实用户目录或固定本机路径。
@@ -401,11 +430,11 @@ bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.1.0.nupkg 5.1.0
 
 ### 发布流程
 
-`v5.1.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
+`v5.2.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
 
 1. Windows/Linux 测试和 Linux 性能作业通过。
 2. `Package and verify` 校验 tag 类型/版本、标签签名、`sixlabors.lic` 到期时间，锁定还原并打包；校验 nupkg 元数据、内容、依赖版本与提交哈希，生成并验证 `.sha256`。
-3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.1.0.nupkg` 和 `RanaImageTool.5.1.0.nupkg.sha256`；不向 NuGet.org 推送。
+3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.2.0.nupkg` 和 `RanaImageTool.5.2.0.nupkg.sha256`；不向 NuGet.org 推送。
 4. 发布后从 GitHub Release 下载资产，在 Windows 和 Linux 执行安装与冒烟检查，使用 ImageMagick 与 Pillow 核实 JFIF 中和、EXIF=300 的 JPEG 和 pHYs=11811 的 PNG 的 PPI 读取结果。
 
 任一检查失败必须阻止 GitHub Release 创建；修复后只能在正确提交上重新打 tag，不得手工上传未校验的包。
@@ -425,6 +454,7 @@ bash scripts/check-vulnerabilities.sh
 
 | 版本 | 发布日期 | 主要变更 |
 | --- | --- | --- |
+| 5.2.0 | 2027-01-01 | 在全部稳定日志之上叠加仅交互终端可见的阶段进度条（扫描 spinner、检查/暂存/提交计数，失败也计数）；支持 `scan` 遍历与可读性检查进度；`--verbose` 改为实时 `start`/`failed`/`ok` 诊断且不显示动态进度；重定向、`NO_COLOR`、`TERM=dumb`、`--quiet` 不显示进度。 |
 | 5.1.0 | 2027-01-01 | 所有命令移除 `--on-conflict`、`rename`/`overwrite` 冲突策略及相关目标备份事务分支；既有目标、批内同名和源-目标交叉固定失败零写入，保留提交前复检与同扩展名 `setppi` 原地更新。 |
 | 5.0.1 | 2027-01-01 | CLI 通过 Spectre.Console 标准通路在交互终端下为标签与帮助标题着色（标准 16 色，逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`--verbose` 整行灰色且不带标签，失败项与冲突明细统一使用 `[ERROR]`，已提交成果物路径带绿色下划线与 `file://` 超链接；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
 | 5.0.0 | 2026-12-31 | 严格 0/1/2/130 退出码与无堆栈错误；`--on-conflict`、私有输出事务与逐项回滚；受控遍历、隐藏/不可读报告；静态格式完整校验与自动定向；PPI 单一来源、72 PPI 回退；内存预算、资源上限与有界结果；Windows/Linux CI、Linux 性能门禁与签名标签发布。 |

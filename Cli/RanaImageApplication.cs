@@ -22,7 +22,8 @@ public static class RanaImageApplication
         string[] args,
         IAppConsole console,
         CancellationToken cancellationToken = default,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        IProgressUi? progressUi = null)
     {
         ParsedInvocation parsed;
         try
@@ -62,6 +63,7 @@ public static class RanaImageApplication
         var services = new ServiceCollection();
         services.AddSingleton(console);
         services.AddSingleton<IAppConsole>(console);
+        services.AddSingleton<IProgressUi>(progressUi ?? NullProgressUi.Instance);
         services.AddSingleton<IOperationObserver>(NullOperationObserver.Instance);
         services.AddSingleton(_ => new RecyclableMemoryStreamManager(new RecyclableMemoryStreamManager.Options
         {
@@ -120,6 +122,6 @@ public static class RanaImageApplication
         string? version = typeof(RanaImageApplication).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion;
-        return string.IsNullOrWhiteSpace(version) ? "5.1.0" : version;
+        return string.IsNullOrWhiteSpace(version) ? "5.2.0" : version;
     }
 }

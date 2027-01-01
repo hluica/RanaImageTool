@@ -194,7 +194,8 @@ public sealed class OutputTransaction : IOutputTransaction
 
     public Task<CommitResult> CommitAsync(
         IReadOnlyList<StageSlot> staged,
-        IReadOnlyList<string> allSourcePaths)
+        IReadOnlyList<string> allSourcePaths,
+        Action<CommitItemResult>? onItemCompleted = null)
     {
         lock (_sync)
         {
@@ -271,26 +272,42 @@ public sealed class OutputTransaction : IOutputTransaction
                 {
                     if (stop)
                     {
-                        result.FailedItems.Add(new CommitFailure(
+                        var stopped = new CommitFailure(
                             record.Item.SourcePath,
                             record.Entry.TargetPath,
-                            "Commit was stopped because an earlier item could not be rolled back safely."));
+                            "Commit was stopped because an earlier item could not be rolled back safely.");
+                        result.FailedItems.Add(stopped);
+                        NotifyItemCompleted(
+                            onItemCompleted,
+                            record.Item.SourcePath,
+                            record.Entry.TargetPath,
+                            committed: false,
+                            stopped.Reason,
+                            exception: null);
                         continue;
                     }
 
                     try
                     {
-                        CommitItemLocked(record, result, ref stop);
+                        CommitItemLocked(record, result, ref stop, onItemCompleted);
                     }
                     catch (Exception ex)
                     {
                         // CommitItemLocked handles its own rollback and cleanup. This is a last-resort guard.
                         result.EnvironmentFailure = true;
-                        result.FailedItems.Add(new CommitFailure(
+                        var unexpected = new CommitFailure(
                             record.Item.SourcePath,
                             record.Entry.TargetPath,
                             "Unexpected commit failure: " + ex.Message,
-                            ex));
+                            ex);
+                        result.FailedItems.Add(unexpected);
+                        NotifyItemCompleted(
+                            onItemCompleted,
+                            record.Item.SourcePath,
+                            record.Entry.TargetPath,
+                            committed: false,
+                            unexpected.Reason,
+                            ex);
                         record.Item.Directory.CleanupFailed = true;
                         stop = true;
                     }
@@ -434,7 +451,8 @@ public sealed class OutputTransaction : IOutputTransaction
     private void CommitItemLocked(
         CommitRecord record,
         CommitResult result,
-        ref bool stop)
+        ref bool stop,
+        Action<CommitItemResult>? onItemCompleted)
     {
         StageSlot slot = record.Slot;
         TransactionItem item = record.Item;
@@ -520,6 +538,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 result.CleanupFailures.Add(
                     "Output '" + target + "' was committed (source backup removed) but manifest/cleanup failed: " +
                     ex.Message + " (transaction: " + directory.DirectoryPath + ")");
+                NotifyItemCompleted(onItemCompleted, source, target, committed: true, reason: null, exception: null);
                 return;
             }
 
@@ -533,11 +552,19 @@ public sealed class OutputTransaction : IOutputTransaction
                 out Exception? rollbackException);
 
             result.EnvironmentFailure = true;
-            result.FailedItems.Add(new CommitFailure(
+            var failure = new CommitFailure(
                 source,
                 target,
                 "Commit failed and was rolled back: " + ex.Message,
-                ex));
+                ex);
+            result.FailedItems.Add(failure);
+            NotifyItemCompleted(
+                onItemCompleted,
+                source,
+                target,
+                committed: false,
+                failure.Reason,
+                ex);
 
             if (!rollbackSucceeded)
             {
@@ -593,6 +620,29 @@ public sealed class OutputTransaction : IOutputTransaction
             result.CleanupFailures.Add(
                 "Output '" + target + "' was committed but manifest/backup cleanup failed: " + ex.Message +
                 " (transaction: " + directory.DirectoryPath + ")");
+        }
+
+        NotifyItemCompleted(onItemCompleted, source, target, committed: true, reason: null, exception: null);
+    }
+
+    private static void NotifyItemCompleted(
+        Action<CommitItemResult>? callback,
+        string sourcePath,
+        string? targetPath,
+        bool committed,
+        string? reason,
+        Exception? exception)
+    {
+        if (callback is null)
+            return;
+
+        try
+        {
+            callback(new CommitItemResult(sourcePath, targetPath, committed, reason, exception));
+        }
+        catch
+        {
+            // Progress and diagnostic callbacks must never alter transaction state.
         }
     }
 

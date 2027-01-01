@@ -8,7 +8,7 @@ public static class HelpText
     {
         return string.Join(Environment.NewLine, new[]
         {
-            "RanaImageTool 5.1.0",
+            "RanaImageTool 5.2.0",
             "",
             "A .NET CLI for batch image scanning, JPEG/WebP to PNG conversion, and PPI metadata editing.",
             "",
@@ -32,6 +32,8 @@ public static class HelpText
             "  Input/output operations are limited to the requested root; nested symbolic links are skipped.",
             "  Unix output files are 0600 and transaction directories 0700; Windows inherits directory ACLs.",
             "  Exit codes: 0 success/no output (with warning), 1 partial/environment failure, 2 usage error, 130 cancelled.",
+            "  Interactive stdout with ANSI colors shows stage progress unless --quiet/--verbose; redirected,",
+            "  NO_COLOR, or TERM=dumb output stays plain and all stable logs are preserved.",
             "  Windows and Linux are the release-gate platforms; macOS is not a required check.",
             "",
             "Run 'RanaImageTool <command> --help' for command options and defaults.",
@@ -83,8 +85,10 @@ public static class HelpText
         }
 
         lines.Add("      --include-hidden          Include Hidden/System files and directories; links/junctions remain skipped.");
-        lines.Add("      --verbose                 Write start/ok/failed diagnostics to stderr. Cannot combine with --quiet.");
-        lines.Add("      --quiet                   Suppress INFO/SUCCESS/progress/WARNING; errors and failures remain.");
+        lines.Add(kind == CommandKind.Scan
+            ? "      --verbose                 List skipped/unreadable paths on stderr after scan; no progress. Cannot combine with --quiet."
+            : "      --verbose                 Write real-time start/ok/failed diagnostics to stderr; no progress. Cannot combine with --quiet.");
+        lines.Add("      --quiet                   Suppress INFO/SUCCESS/dynamic progress/WARNING; errors and failures remain.");
 
         if (kind == CommandKind.SetPpi)
         {
@@ -145,6 +149,7 @@ public static class HelpText
             lines.Add("  - Partial success, environment, or transaction failure exits 1; cancellation before commit exits 130.");
         }
         lines.Add("  - Use --path=-name for a directory name beginning with '-'.");
+        lines.Add("  - Progress bars appear only on interactive color stdout without --quiet/--verbose; stable logs remain.");
         return string.Join(Environment.NewLine, lines);
     }
 }
