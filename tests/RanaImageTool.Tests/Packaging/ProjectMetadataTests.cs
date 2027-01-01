@@ -33,7 +33,7 @@ public sealed class ProjectMetadataTests
     {
         XDocument project = LoadXml("RanaImageTool.csproj");
         Assert.Equal("net10.0", Property(project, "TargetFramework"));
-        Assert.Equal("5.0.1", Property(project, "Version"));
+        Assert.Equal("5.1.0", Property(project, "Version"));
         Assert.Equal("true", Property(project, "PackAsTool"));
         Assert.Equal("RanaImageTool", Property(project, "ToolCommandName"));
         Assert.Equal("RanaImageTool", Property(project, "PackageId"));
@@ -124,7 +124,7 @@ public sealed class ProjectMetadataTests
         Assert.Contains(".DS_Store", gitignore, StringComparison.Ordinal);
         Assert.Contains("nupkg/", gitignore, StringComparison.Ordinal);
 
-        foreach (string ignored in new[] { ".docs-local/review.md", ".DS_Store", "nupkg/RanaImageTool.5.0.1.nupkg" })
+        foreach (string ignored in new[] { ".docs-local/review.md", ".DS_Store", "nupkg/RanaImageTool.5.1.0.nupkg" })
         {
             ProcessResult result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", ignored);
             Assert.True(result.ExitCode == 0, $"Expected to be ignored by .gitignore: {ignored}");
@@ -261,7 +261,7 @@ public sealed class ProjectMetadataTests
         Assert.Equal(0, head.ExitCode);
         string commit = head.StdOut.Trim();
         string version = RanaImageTool.RanaImageApplication.GetVersion();
-        Assert.Matches(@"^5\.0\.1\+[0-9a-f]{40}$", version);
+        Assert.Matches(@"^5\.1\.0\+[0-9a-f]{40}$", version);
         Assert.EndsWith("+" + commit, version, StringComparison.Ordinal);
     }
 }
