@@ -3,14 +3,11 @@ using System.Text.RegularExpressions;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using RanaImageTool.Models;
 using RanaImageTool.Output;
 using RanaImageTool.Scanning;
 using RanaImageTool.Services;
 using RanaImageTool.Tests.Output;
 using RanaImageTool.Tests.TestHelpers;
-
-using Spectre.Console;
 
 namespace RanaImageTool.Tests.Cli;
 

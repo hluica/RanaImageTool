@@ -12,8 +12,6 @@ using RanaImageTool.Scanning;
 using RanaImageTool.Services;
 using RanaImageTool.Settings;
 
-using Spectre.Console.Cli;
-
 namespace RanaImageTool;
 
 public static class RanaImageApplication

@@ -33,7 +33,7 @@ public sealed class OutputTransaction(IOutputPlanner planner, IOperationObserver
 
     private readonly IOutputPlanner _planner = planner ?? throw new ArgumentNullException(nameof(planner));
     private readonly IOperationObserver _observer = observer ?? throw new ArgumentNullException(nameof(observer));
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly Dictionary<string, TransactionDirectory> _directories = new(PathComparer);
     private readonly Dictionary<int, StageSlot> _slots = [];
     private bool _commitStarted;
@@ -1046,10 +1046,7 @@ public sealed class OutputTransaction(IOutputPlanner planner, IOperationObserver
     }
 
     private void ThrowIfDisposed()
-    {
-        if (_disposed)
-            throw new ObjectDisposedException(nameof(OutputTransaction));
-    }
+        => ObjectDisposedException.ThrowIf(_disposed, this);
 
     private sealed record CommitRecord(
         StageSlot Slot,

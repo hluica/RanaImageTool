@@ -5,7 +5,6 @@ using RanaImageTool.Models;
 using RanaImageTool.Tests.TestHelpers;
 
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace RanaImageTool.Tests.Imaging;

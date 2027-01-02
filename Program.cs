@@ -1,8 +1,6 @@
 using RanaImageTool;
 using RanaImageTool.Services;
 
-using Spectre.Console;
-
 return await RunMainAsync(args).ConfigureAwait(false);
 
 static async Task<int> RunMainAsync(string[] args)

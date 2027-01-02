@@ -1,7 +1,5 @@
 using System.ComponentModel;
 
-using RanaImageTool.Models;
-
 using Spectre.Console.Cli;
 
 namespace RanaImageTool.Settings;

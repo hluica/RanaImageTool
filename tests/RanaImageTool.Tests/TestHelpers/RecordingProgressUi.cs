@@ -4,7 +4,7 @@ namespace RanaImageTool.Tests.TestHelpers;
 
 internal sealed class RecordingProgressUi : IProgressUi
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<RecordingStage> _stages = [];
 
     public bool IsEnabled { get; set; } = true;

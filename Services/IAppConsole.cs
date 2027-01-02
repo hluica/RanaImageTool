@@ -24,7 +24,7 @@ public sealed class AppConsole(
 {
     private readonly IAnsiConsole _output = output;
     private readonly IAnsiConsole _error = error;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     public bool IsOutputTerminal { get; } = outputIsTerminal;
 
