@@ -43,6 +43,7 @@ RanaImageTool --version
 
 ```bash
 dotnet restore RanaImageTool.slnx --locked-mode
+dotnet format RanaImageTool.slnx --no-restore --verify-no-changes
 dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
 dotnet pack RanaImageTool.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
 dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.2.0
@@ -400,8 +401,13 @@ RanaImageTool convert -p <目录> --memory-budget 2048
 ### 开发命令
 
 ```bash
-# 还原与构建（锁定模式；SDK 由 global.json 固定）
+# 还原（锁定模式；SDK 由 global.json 固定）
 dotnet restore RanaImageTool.slnx --locked-mode
+
+# 代码格式（.editorconfig）
+dotnet format RanaImageTool.slnx --no-restore --verify-no-changes
+
+# Release 构建
 dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
 
 # 常规测试（Windows/Linux）
@@ -423,16 +429,16 @@ bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.0.nupkg 5.2.0
 
 `.github/workflows/ci.yml` 在每次 `push` 和 `pull_request` 运行：
 
-- `Test (windows-latest)` 与 `Test (ubuntu-latest)`：锁定还原、Release 构建（`TreatWarningsAsErrors=true`）、运行 `Category!=Performance` 测试；Ubuntu 作业额外运行 NuGet 漏洞审计。
+- `Test (windows-latest)` 与 `Test (ubuntu-latest)`：锁定还原；Ubuntu 作业在构建前运行 `dotnet format RanaImageTool.slnx --no-restore --verify-no-changes --verbosity diagnostic` 校验代码格式，随后执行 Release 构建（`TreatWarningsAsErrors=true`）、运行 `Category!=Performance` 测试；Ubuntu 作业额外运行 NuGet 漏洞审计。
 - `Linux Performance`：安装 GNU time，运行 `Category=Performance` 测试；测试启动真实工具进程并用 `/usr/bin/time -v` 测量 12 张 2000×2000 JPEG 的峰值 RSS。
 
-受保护分支的必需检查固定为 `Test (windows-latest)`、`Test (ubuntu-latest)`、`Linux Performance`；管理员也必须通过检查，禁止强推和删除分支。Dependabot 每周检查 NuGet 包和 GitHub Actions，工作流 SHA 升级后必须重新运行全部测试并更新锁文件。
+`.editorconfig` 定义格式与风格规则，`Directory.Build.props` 中的 `EnforceCodeStyleInBuild=true` 让构建报告这些诊断，CI 的 `TreatWarningsAsErrors=true` 将其升级为错误；`dotnet format --verify-no-changes` 同时拦截构建不检查的空白格式差异，格式不符合规则时 Ubuntu 测试作业失败。受保护分支的必需检查固定为 `Test (windows-latest)`、`Test (ubuntu-latest)`、`Linux Performance`；管理员也必须通过检查，禁止强推和删除分支。Dependabot 每周检查 NuGet 包和 GitHub Actions，工作流 SHA 升级后必须重新运行全部测试并更新锁文件。
 
 ### 发布流程
 
 `v5.2.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
 
-1. Windows/Linux 测试和 Linux 性能作业通过。
+1. Windows/Linux 测试（Linux 测试作业包含代码格式校验）和 Linux 性能作业通过。
 2. `Package and verify` 校验 tag 类型/版本、标签签名、`sixlabors.lic` 到期时间，锁定还原并打包；校验 nupkg 元数据、内容、依赖版本与提交哈希，生成并验证 `.sha256`。
 3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.2.0.nupkg` 和 `RanaImageTool.5.2.0.nupkg.sha256`；不向 NuGet.org 推送。
 4. 发布后从 GitHub Release 下载资产，在 Windows 和 Linux 执行安装与冒烟检查，使用 ImageMagick 与 Pillow 核实 JFIF 中和、EXIF=300 的 JPEG 和 pHYs=11811 的 PNG 的 PPI 读取结果。

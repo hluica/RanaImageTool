@@ -31,6 +31,9 @@ jobs:
           global-json-file: global.json
       - name: Restore
         run: dotnet restore RanaImageTool.slnx --locked-mode
+      - name: Verify formatting
+        if: runner.os == 'Linux'
+        run: dotnet format RanaImageTool.slnx --no-restore --verify-no-changes --verbosity diagnostic
       - name: Build
         run: dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
       - name: Audit NuGet vulnerabilities
