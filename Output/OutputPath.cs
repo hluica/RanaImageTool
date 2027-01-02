@@ -95,11 +95,9 @@ internal static class OutputPath
                 return EntryKind.Inaccessible;
             }
 
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
-                return EntryKind.Link;
-            if ((attributes & FileAttributes.Directory) != 0)
-                return EntryKind.Directory;
-            return EntryKind.File;
+            return (attributes & FileAttributes.ReparsePoint) != 0
+                ? EntryKind.Link
+                : (attributes & FileAttributes.Directory) != 0 ? EntryKind.Directory : EntryKind.File;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -163,10 +161,8 @@ internal static class OutputPath
                 continue;
 
             string candidate = Path.Combine(current, flipped);
-            EntryKind kind = GetEntryKind(candidate);
-            if (kind == EntryKind.Inaccessible)
-                return DefaultCaseSensitive;
-            return kind == EntryKind.Missing;
+            var kind = GetEntryKind(candidate);
+            return kind == EntryKind.Inaccessible ? DefaultCaseSensitive : kind == EntryKind.Missing;
         }
 
         string leaf = Path.GetFileName(current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
@@ -175,9 +171,7 @@ internal static class OutputPath
         if (flippedLeaf is not null && parent is not null && !string.Equals(flippedLeaf, leaf, StringComparison.Ordinal))
         {
             string alternate = Path.Combine(parent, flippedLeaf);
-            if (GetEntryKind(alternate) == EntryKind.Missing)
-                return true;
-            return DefaultCaseSensitive;
+            return GetEntryKind(alternate) == EntryKind.Missing || DefaultCaseSensitive;
         }
 
         return DefaultCaseSensitive;
@@ -187,7 +181,7 @@ internal static class OutputPath
 
     private static string? FlipCase(string value)
     {
-        var chars = value.ToCharArray();
+        char[] chars = value.ToCharArray();
         bool changed = false;
         for (int i = 0; i < chars.Length; i++)
         {
@@ -212,13 +206,7 @@ internal static class OutputPath
         public static FileSystemPathComparer Instance { get; } = new();
 
         public bool Equals(string? x, string? y)
-        {
-            if (ReferenceEquals(x, y))
-                return true;
-            if (x is null || y is null)
-                return false;
-            return AreSamePath(x, y);
-        }
+            => ReferenceEquals(x, y) || ((x is not null) && (y is not null) && AreSamePath(x, y));
 
         public int GetHashCode(string obj)
         {

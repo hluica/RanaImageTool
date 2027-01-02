@@ -18,7 +18,7 @@ public sealed class WebpToPngCommand(BatchProcessor batchProcessor) : AsyncComma
 
     private async Task<int> ExecuteCoreAsync(ImageCommandSettings settings, CancellationToken cancellationToken)
     {
-        BatchSummary summary = await _batchProcessor.ExecuteAsync(ToOptions(settings), cancellationToken).ConfigureAwait(false);
+        var summary = await _batchProcessor.ExecuteAsync(ToOptions(settings), cancellationToken).ConfigureAwait(false);
         return summary.ExitCode;
     }
 

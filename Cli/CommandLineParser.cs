@@ -46,7 +46,7 @@ public static class CommandLineParser
         if (first.StartsWith('-'))
             return Failure($"Unexpected option '{first}'.");
 
-        if (!Commands.TryGetValue(first, out CommandKind kind))
+        if (!Commands.TryGetValue(first, out var kind))
             return Failure($"Unknown command '{first}'.");
 
         for (int i = 1; i < args.Length; i++)
@@ -78,30 +78,37 @@ public static class CommandLineParser
                 switch (name)
                 {
                     case "--include-hidden":
-                        if (inline is not null) return Failure("Option '--include-hidden' does not take a value.");
+                        if (inline is not null)
+                            return Failure("Option '--include-hidden' does not take a value.");
                         includeHidden = true;
                         break;
                     case "--verbose":
-                        if (inline is not null) return Failure("Option '--verbose' does not take a value.");
+                        if (inline is not null)
+                            return Failure("Option '--verbose' does not take a value.");
                         verbose = true;
                         break;
                     case "--quiet":
-                        if (inline is not null) return Failure("Option '--quiet' does not take a value.");
+                        if (inline is not null)
+                            return Failure("Option '--quiet' does not take a value.");
                         quiet = true;
                         break;
                     case "--path":
                         if (!TryTakeValue(args, ref i, inline, out string? pathValue, out string? pathError))
                             return Failure(pathError!);
-                        if (pathValue!.Length == 0) return Failure("Option '--path' requires a non-empty value.");
+                        if (pathValue!.Length == 0)
+                            return Failure("Option '--path' requires a non-empty value.");
                         path = pathValue;
                         break;
                     case "--linear":
-                        if (!isSetPpi) return Failure("Unknown option '--linear'.");
-                        if (inline is not null) return Failure("Option '--linear' does not take a value.");
+                        if (!isSetPpi)
+                            return Failure("Unknown option '--linear'.");
+                        if (inline is not null)
+                            return Failure("Option '--linear' does not take a value.");
                         linear = true;
                         break;
                     case "--val":
-                        if (!isSetPpi) return Failure("Unknown option '--val'.");
+                        if (!isSetPpi)
+                            return Failure("Unknown option '--val'.");
                         valSpecified = true;
                         fixedPpi = 144;
                         if (inline is not null)
@@ -119,7 +126,8 @@ public static class CommandLineParser
                         }
                         break;
                     case "--memory-budget":
-                        if (isScan) return Failure("Unknown option '--memory-budget'.");
+                        if (isScan)
+                            return Failure("Unknown option '--memory-budget'.");
                         if (!TryTakeValue(args, ref i, inline, out string? budgetText, out string? budgetError))
                             return Failure(budgetError!);
                         if (!int.TryParse(budgetText, NumberStyles.None, CultureInfo.InvariantCulture, out int parsedBudget)
@@ -141,7 +149,8 @@ public static class CommandLineParser
                     string? inline = token.StartsWith("-p=", StringComparison.Ordinal) ? token[3..] : null;
                     if (!TryTakeValue(args, ref i, inline, out string? shortPath, out string? shortError))
                         return Failure(shortError!);
-                    if (shortPath!.Length == 0) return Failure("Option '-p' requires a non-empty value.");
+                    if (shortPath!.Length == 0)
+                        return Failure("Option '-p' requires a non-empty value.");
                     path = shortPath;
                     continue;
                 }

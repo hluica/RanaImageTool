@@ -22,7 +22,7 @@ public static class FsTestHelpers
 
     public static void CreateHiddenDirectory(string path)
     {
-        Directory.CreateDirectory(path);
+        _ = Directory.CreateDirectory(path);
         if (OperatingSystem.IsWindows())
             File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden);
     }
@@ -49,12 +49,12 @@ public static class FsTestHelpers
             }
             else
             {
-                Directory.CreateSymbolicLink(linkPath, targetPath);
+                _ = Directory.CreateSymbolicLink(linkPath, targetPath);
             }
         }
         else
         {
-            Directory.CreateSymbolicLink(linkPath, targetPath);
+            _ = Directory.CreateSymbolicLink(linkPath, targetPath);
         }
     }
 
@@ -64,7 +64,7 @@ public static class FsTestHelpers
         {
             try
             {
-                File.CreateSymbolicLink(linkPath, targetPath);
+                _ = File.CreateSymbolicLink(linkPath, targetPath);
                 return true;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
@@ -73,7 +73,7 @@ public static class FsTestHelpers
             }
         }
 
-        File.CreateSymbolicLink(linkPath, targetPath);
+        _ = File.CreateSymbolicLink(linkPath, targetPath);
         return true;
     }
 
@@ -85,16 +85,24 @@ public static class FsTestHelpers
             RunIcacls($"\"{path}\" /deny \"{user}:(OI)(CI)(RX)\"");
             restore = () =>
             {
-                try { RunIcacls($"\"{path}\" /remove:d \"{user}\""); } catch { }
+                try
+                {
+                    RunIcacls($"\"{path}\" /remove:d \"{user}\"");
+                }
+                catch { }
             };
             return;
         }
 
-        UnixFileMode original = File.GetUnixFileMode(path);
+        var original = File.GetUnixFileMode(path);
         File.SetUnixFileMode(path, UnixFileMode.None);
         restore = () =>
         {
-            try { File.SetUnixFileMode(path, original); } catch { }
+            try
+            {
+                File.SetUnixFileMode(path, original);
+            }
+            catch { }
         };
     }
 
@@ -106,16 +114,24 @@ public static class FsTestHelpers
             RunIcacls($"\"{path}\" /deny \"{user}:(R)\"");
             restore = () =>
             {
-                try { RunIcacls($"\"{path}\" /remove:d \"{user}\""); } catch { }
+                try
+                {
+                    RunIcacls($"\"{path}\" /remove:d \"{user}\"");
+                }
+                catch { }
             };
             return;
         }
 
-        UnixFileMode original = File.GetUnixFileMode(path);
+        var original = File.GetUnixFileMode(path);
         File.SetUnixFileMode(path, UnixFileMode.None);
         restore = () =>
         {
-            try { File.SetUnixFileMode(path, original); } catch { }
+            try
+            {
+                File.SetUnixFileMode(path, original);
+            }
+            catch { }
         };
     }
 

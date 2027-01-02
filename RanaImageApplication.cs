@@ -61,11 +61,11 @@ public static class RanaImageApplication
         }
 
         var services = new ServiceCollection();
-        services.AddSingleton(console);
-        services.AddSingleton<IAppConsole>(console);
-        services.AddSingleton<IProgressUi>(progressUi ?? NullProgressUi.Instance);
-        services.AddSingleton<IOperationObserver>(NullOperationObserver.Instance);
-        services.AddSingleton(_ => new RecyclableMemoryStreamManager(new RecyclableMemoryStreamManager.Options
+        _ = services.AddSingleton(console);
+        _ = services.AddSingleton<IAppConsole>(console);
+        _ = services.AddSingleton<IProgressUi>(progressUi ?? NullProgressUi.Instance);
+        _ = services.AddSingleton<IOperationObserver>(NullOperationObserver.Instance);
+        _ = services.AddSingleton(_ => new RecyclableMemoryStreamManager(new RecyclableMemoryStreamManager.Options
         {
             BlockSize = 131072,
             LargeBufferMultiple = 1048576,
@@ -74,20 +74,20 @@ public static class RanaImageApplication
             MaximumLargePoolFreeBytes = 134217728L,
             GenerateCallStacks = false,
         }));
-        services.AddSingleton<IImageProcessor, ImageProcessor>();
-        services.AddSingleton<IFileTreeWalker, FileTreeWalker>();
-        services.AddSingleton<IOutputPlanner, OutputPlanner>();
-        services.AddSingleton<IOutputTransactionFactory, OutputTransactionFactory>();
-        services.AddSingleton<BatchProcessor>();
-        services.AddSingleton<ScanProcessor>();
-        services.AddSingleton<WebpToPngCommand>();
-        services.AddSingleton<JpgToPngCommand>();
-        services.AddSingleton<SetPpiCommand>();
-        services.AddSingleton<ScanCommand>();
+        _ = services.AddSingleton<IImageProcessor, ImageProcessor>();
+        _ = services.AddSingleton<IFileTreeWalker, FileTreeWalker>();
+        _ = services.AddSingleton<IOutputPlanner, OutputPlanner>();
+        _ = services.AddSingleton<IOutputTransactionFactory, OutputTransactionFactory>();
+        _ = services.AddSingleton<BatchProcessor>();
+        _ = services.AddSingleton<ScanProcessor>();
+        _ = services.AddSingleton<WebpToPngCommand>();
+        _ = services.AddSingleton<JpgToPngCommand>();
+        _ = services.AddSingleton<SetPpiCommand>();
+        _ = services.AddSingleton<ScanCommand>();
         configureServices?.Invoke(services);
 
         bool verbose = parsed.Settings is CommonSettings { Verbose: true };
-        using ServiceProvider provider = services.BuildServiceProvider();
+        using var provider = services.BuildServiceProvider();
         try
         {
             return parsed.Kind switch

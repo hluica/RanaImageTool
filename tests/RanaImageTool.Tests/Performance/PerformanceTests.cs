@@ -17,7 +17,7 @@ public sealed class PerformanceTests
 
         using var temp = new TempDirectory();
         for (int i = 0; i < 12; i++)
-            OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
 
         string toolAssembly = typeof(RanaImageApplication).Assembly.Location;
         var start = new ProcessStartInfo("/usr/bin/time")
@@ -39,14 +39,14 @@ public sealed class PerformanceTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         try
         {
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
             await process.WaitForExitAsync(timeout.Token);
             string timeOutput = await stderr;
             string toolOutput = await stdout;
 
             Assert.True(process.ExitCode == 0, $"Tool exited {process.ExitCode}. stdout: {toolOutput} stderr: {timeOutput}");
-            Match match = Regex.Match(timeOutput, @"Maximum resident set size \(kbytes\):\s*(\d+)", RegexOptions.CultureInvariant);
+            var match = Regex.Match(timeOutput, @"Maximum resident set size \(kbytes\):\s*(\d+)", RegexOptions.CultureInvariant);
             Assert.True(match.Success, "GNU time did not report maximum RSS. stderr: " + timeOutput);
             long peakKiB = long.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             Assert.InRange(peakKiB, 1, 1_048_576);
@@ -59,7 +59,11 @@ public sealed class PerformanceTests
         {
             if (!process.HasExited)
             {
-                try { process.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch { }
             }
         }
     }

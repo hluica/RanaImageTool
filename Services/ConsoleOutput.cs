@@ -8,13 +8,7 @@ namespace RanaImageTool.Services;
 public static class ConsoleOutputCapabilities
 {
     public static bool ShouldUseColor(bool isRedirected, string? noColor, string? term)
-    {
-        if (isRedirected)
-            return false;
-        if (!string.IsNullOrEmpty(noColor))
-            return false;
-        return !string.Equals(term, "dumb", StringComparison.OrdinalIgnoreCase);
-    }
+        => !isRedirected && string.IsNullOrEmpty(noColor) && !string.Equals(term, "dumb", StringComparison.OrdinalIgnoreCase);
 
     public static bool DetectForStdout()
         => ShouldUseColor(
@@ -34,7 +28,7 @@ public static class ConsoleOutputFactory
 {
     public static IAnsiConsole Create(TextWriter writer, bool useColor, bool interactive = false)
     {
-        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
         {
             Ansi = useColor ? AnsiSupport.Yes : AnsiSupport.No,
             ColorSystem = useColor ? ColorSystemSupport.Standard : ColorSystemSupport.NoColors,
@@ -52,7 +46,7 @@ public static class ConsoleOutputFactory
     /// <summary>Creates the transient progress console with an explicit terminal width.</summary>
     public static IAnsiConsole CreateProgress(TextWriter writer, bool useColor, int terminalWidth)
     {
-        IAnsiConsole console = AnsiConsole.Create(new AnsiConsoleSettings
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
         {
             Ansi = useColor ? AnsiSupport.Yes : AnsiSupport.No,
             ColorSystem = useColor ? ColorSystemSupport.Standard : ColorSystemSupport.NoColors,
@@ -80,23 +74,15 @@ public static class ConsoleMarkup
     };
 
     public static string ForLine(string text, bool useColor)
-    {
-        if (TrySplitTag(text, out string tag, out string body))
-        {
-            if (useColor
+        => TrySplitTag(text, out string tag, out string body)
+            ? useColor
                 && (string.Equals(tag, "[PARTIAL]", StringComparison.Ordinal) || string.Equals(tag, "[ERROR]", StringComparison.Ordinal))
-                && body.StartsWith(" Committed: ", StringComparison.Ordinal))
-            {
-                return FormatTag(tag)
+                && body.StartsWith(" Committed: ", StringComparison.Ordinal)
+                ? FormatTag(tag)
                     + Markup.Escape(" Committed: ")
-                    + FormatArtifactPath(body[" Committed: ".Length..]);
-            }
-
-            return FormatTag(tag) + Markup.Escape(body);
-        }
-
-        return Markup.Escape(text);
-    }
+                    + FormatArtifactPath(body[" Committed: ".Length..])
+                : FormatTag(tag) + Markup.Escape(body)
+            : Markup.Escape(text);
 
     public static string ForVerbose(string text)
         => $"[grey]{Markup.Escape(text)}[/]";
@@ -109,13 +95,12 @@ public static class ConsoleMarkup
         for (int i = 0; i < lines.Length; i++)
         {
             if (i > 0)
-                builder.Append(newLine);
+                _ = builder.Append(newLine);
 
             string line = lines[i];
-            if (IsHeading(line))
-                builder.Append("[yellow]").Append(Markup.Escape(line)).Append("[/]");
-            else
-                builder.Append(FormatInlineTags(line));
+            _ = IsHeading(line)
+                ? builder.Append("[yellow]").Append(Markup.Escape(line)).Append("[/]")
+                : builder.Append(FormatInlineTags(line));
         }
 
         return builder.ToString();
@@ -191,12 +176,12 @@ public static class ConsoleMarkup
             int open = line.IndexOf('[', index);
             if (open < 0)
             {
-                builder.Append(Markup.Escape(line[index..]));
+                _ = builder.Append(Markup.Escape(line[index..]));
                 break;
             }
 
             if (open > index)
-                builder.Append(Markup.Escape(line[index..open]));
+                _ = builder.Append(Markup.Escape(line[index..open]));
 
             string? matchedTag = null;
             foreach (string candidate in TagStyles.Keys)
@@ -211,12 +196,12 @@ public static class ConsoleMarkup
 
             if (matchedTag is null)
             {
-                builder.Append(Markup.Escape("["));
+                _ = builder.Append(Markup.Escape("["));
                 index = open + 1;
                 continue;
             }
 
-            builder.Append(FormatTag(matchedTag));
+            _ = builder.Append(FormatTag(matchedTag));
             index = open + matchedTag.Length;
         }
 

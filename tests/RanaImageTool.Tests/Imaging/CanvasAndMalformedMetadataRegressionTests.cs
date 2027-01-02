@@ -22,12 +22,12 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
         await File.WriteAllBytesAsync(path, mismatched);
 
         var processor = new ImageProcessor();
-        ImageValidationException headerError = await Assert.ThrowsAsync<ImageValidationException>(
+        var headerError = await Assert.ThrowsAsync<ImageValidationException>(
             () => processor.ReadHeaderAsync(path, CancellationToken.None));
         Assert.Contains("canvas dimensions", headerError.Message, StringComparison.OrdinalIgnoreCase);
 
         var observer = new RecordingObserver();
-        CliResult result = await CliTestHost.RunAsync(
+        var result = await CliTestHost.RunAsync(
             ["webp", "-p", temp.Root],
             configureServices: services => services.AddSingleton<IOperationObserver>(observer));
 
@@ -63,10 +63,10 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
         jpeg = ImageFixtureFactory.WithJpegExif(jpeg, corruptTiff);
         string inPlacePath = Path.Combine(inPlaceDir, "damaged.jpg");
         await File.WriteAllBytesAsync(inPlacePath, jpeg);
-        ImageTestInspector.JpegInfo inputInfo = ImageTestInspector.InspectJpeg(jpeg);
-        Assert.Single(inputInfo.ExifTiffs);
+        var inputInfo = ImageTestInspector.InspectJpeg(jpeg);
+        _ = Assert.Single(inputInfo.ExifTiffs);
 
-        CliResult inPlaceResult = await CliTestHost.RunAsync(["setppi", "-p", inPlaceDir, "--val", "300"]);
+        var inPlaceResult = await CliTestHost.RunAsync(["setppi", "-p", inPlaceDir, "--val", "300"]);
         Assert.Equal(0, inPlaceResult.ExitCode);
         byte[] output = await File.ReadAllBytesAsync(inPlacePath);
         AssertCanonicalJpeg(jpeg, output);
@@ -77,7 +77,7 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
         string sourcePath = Path.Combine(mismatchedDir, "damaged.png");
         string targetPath = Path.Combine(mismatchedDir, "damaged.jpg");
         await File.WriteAllBytesAsync(sourcePath, jpeg);
-        CliResult corrected = await CliTestHost.RunAsync(["setppi", "-p", mismatchedDir, "--val", "300"]);
+        var corrected = await CliTestHost.RunAsync(["setppi", "-p", mismatchedDir, "--val", "300"]);
         Assert.Equal(0, corrected.ExitCode);
         Assert.False(File.Exists(sourcePath));
         Assert.True(File.Exists(targetPath));
@@ -105,10 +105,10 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
             (ImageFixtureFactory.PpmForPpi(100), ImageFixtureFactory.PpmForPpi(100), 1));
         string inPlacePath = Path.Combine(inPlaceDir, "damaged.png");
         await File.WriteAllBytesAsync(inPlacePath, png);
-        ImageTestInspector.PngInfo inputInfo = ImageTestInspector.InspectPng(png);
-        Assert.Single(inputInfo.ExifTiffs);
+        var inputInfo = ImageTestInspector.InspectPng(png);
+        _ = Assert.Single(inputInfo.ExifTiffs);
 
-        CliResult inPlaceResult = await CliTestHost.RunAsync(["setppi", "-p", inPlaceDir, "--val", "300"]);
+        var inPlaceResult = await CliTestHost.RunAsync(["setppi", "-p", inPlaceDir, "--val", "300"]);
         Assert.Equal(0, inPlaceResult.ExitCode);
         byte[] output = await File.ReadAllBytesAsync(inPlacePath);
         AssertCanonicalPng(png, output);
@@ -119,7 +119,7 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
         string sourcePath = Path.Combine(mismatchedDir, "damaged.jpg");
         string targetPath = Path.Combine(mismatchedDir, "damaged.png");
         await File.WriteAllBytesAsync(sourcePath, png);
-        CliResult corrected = await CliTestHost.RunAsync(["setppi", "-p", mismatchedDir, "--val", "300"]);
+        var corrected = await CliTestHost.RunAsync(["setppi", "-p", mismatchedDir, "--val", "300"]);
         Assert.Equal(0, corrected.ExitCode);
         Assert.False(File.Exists(sourcePath));
         Assert.True(File.Exists(targetPath));
@@ -139,13 +139,13 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
 
     private static void AssertCanonicalJpeg(byte[] input, byte[] output)
     {
-        ImageTestInspector.JpegInfo before = ImageTestInspector.InspectJpeg(input);
-        ImageTestInspector.JpegInfo after = ImageTestInspector.InspectJpeg(output);
-        Assert.Single(after.ExifTiffs);
-        ImageTestInspector.TiffInfo exif = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
-        Assert.Equal((300u, 1u), exif.GetRational(ImageTestInspector.TagXResolution));
-        Assert.Equal((300u, 1u), exif.GetRational(ImageTestInspector.TagYResolution));
-        Assert.Equal((ushort)2, exif.GetShort(ImageTestInspector.TagResolutionUnit)!.Value);
+        var before = ImageTestInspector.InspectJpeg(input);
+        var after = ImageTestInspector.InspectJpeg(output);
+        _ = Assert.Single(after.ExifTiffs);
+        var exif = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
+        Assert.Equal((300u, 1u), exif.GetRational(ImageTestInspector.TAG_X_RESOLUTION));
+        Assert.Equal((300u, 1u), exif.GetRational(ImageTestInspector.TAG_Y_RESOLUTION));
+        Assert.Equal((ushort)2, exif.GetShort(ImageTestInspector.TAG_RESOLUTION_UNIT)!.Value);
         Assert.NotNull(after.Jfif);
         Assert.Equal((byte)0, after.Jfif!.Units);
         Assert.Equal((ushort)1, after.Jfif.XDensity);
@@ -155,12 +155,12 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
 
     private static void AssertCanonicalPng(byte[] input, byte[] output)
     {
-        ImageTestInspector.PngInfo before = ImageTestInspector.InspectPng(input);
-        ImageTestInspector.PngInfo after = ImageTestInspector.InspectPng(output);
+        var before = ImageTestInspector.InspectPng(input);
+        var after = ImageTestInspector.InspectPng(output);
         Assert.Equal(before.Idat, after.Idat);
         Assert.Empty(after.ExifTiffs);
         Assert.DoesNotContain("eXIf", after.ChunkTypes);
-        Assert.Single(after.Phys);
+        _ = Assert.Single(after.Phys);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), after.Phys[0].X);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), after.Phys[0].Y);
         Assert.Equal((byte)1, after.Phys[0].Unit);
@@ -179,12 +179,17 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
 
         public string[] Checkpoints
         {
-            get { lock (_gate) return _checkpoints.ToArray(); }
+            get
+            {
+                lock (_gate)
+                    return [.. _checkpoints];
+            }
         }
 
         public void Checkpoint(string stage, string? path)
         {
-            lock (_gate) _checkpoints.Add(stage);
+            lock (_gate)
+                _checkpoints.Add(stage);
         }
     }
 }

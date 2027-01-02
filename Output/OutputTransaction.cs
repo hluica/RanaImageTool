@@ -6,28 +6,22 @@ using RanaImageTool.Services;
 
 namespace RanaImageTool.Output;
 
-public sealed class OutputTransactionFactory : IOutputTransactionFactory
+public sealed class OutputTransactionFactory(IOutputPlanner planner, IOperationObserver observer) : IOutputTransactionFactory
 {
-    private readonly IOutputPlanner _planner;
-    private readonly IOperationObserver _observer;
+    private readonly IOutputPlanner _planner = planner ?? throw new ArgumentNullException(nameof(planner));
+    private readonly IOperationObserver _observer = observer ?? throw new ArgumentNullException(nameof(observer));
 
     public OutputTransactionFactory(IOutputPlanner planner)
         : this(planner, NullOperationObserver.Instance)
     {
     }
 
-    public OutputTransactionFactory(IOutputPlanner planner, IOperationObserver observer)
-    {
-        _planner = planner ?? throw new ArgumentNullException(nameof(planner));
-        _observer = observer ?? throw new ArgumentNullException(nameof(observer));
-    }
-
     public IOutputTransaction Create() => new OutputTransaction(_planner, _observer);
 }
 
-public sealed class OutputTransaction : IOutputTransaction
+public sealed class OutputTransaction(IOutputPlanner planner, IOperationObserver observer) : IOutputTransaction
 {
-    private const int ManifestVersion = 1;
+    private const int MANIFEST_VERSION = 1;
 
     private static readonly JsonSerializerOptions ManifestJsonOptions = new()
     {
@@ -37,23 +31,17 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private static readonly OutputPath.FileSystemPathComparer PathComparer = OutputPath.FileSystemPathComparer.Instance;
 
-    private readonly IOutputPlanner _planner;
-    private readonly IOperationObserver _observer;
+    private readonly IOutputPlanner _planner = planner ?? throw new ArgumentNullException(nameof(planner));
+    private readonly IOperationObserver _observer = observer ?? throw new ArgumentNullException(nameof(observer));
     private readonly object _sync = new();
     private readonly Dictionary<string, TransactionDirectory> _directories = new(PathComparer);
-    private readonly Dictionary<int, StageSlot> _slots = new();
+    private readonly Dictionary<int, StageSlot> _slots = [];
     private bool _commitStarted;
     private bool _disposed;
 
     public OutputTransaction(IOutputPlanner planner)
         : this(planner, NullOperationObserver.Instance)
     {
-    }
-
-    public OutputTransaction(IOutputPlanner planner, IOperationObserver observer)
-    {
-        _planner = planner ?? throw new ArgumentNullException(nameof(planner));
-        _observer = observer ?? throw new ArgumentNullException(nameof(observer));
     }
 
     public Task<StageSlot> CreateStageAsync(
@@ -84,7 +72,7 @@ public sealed class OutputTransaction : IOutputTransaction
             _observer.Checkpoint("stage.create.before", source);
             cancellationToken.ThrowIfCancellationRequested();
 
-            TransactionDirectory directory = GetOrCreateDirectoryLocked(targetDirectory, cancellationToken);
+            var directory = GetOrCreateDirectoryLocked(targetDirectory, cancellationToken);
             string stageFile = "stage-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".bin";
             string stagePath = Path.Combine(directory.DirectoryPath, stageFile);
             string sourceBackupFile = "source-" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".bak";
@@ -108,7 +96,7 @@ public sealed class OutputTransaction : IOutputTransaction
                     TargetPath = target,
                     StageFile = stageFile,
                     SourceBackupFile = sourceBackupFile,
-                    State = TransactionState.Staged,
+                    State = TransactionState.STAGED,
                     IsInPlace = plan.IsInPlace,
                     Directory = directory,
                 };
@@ -133,24 +121,32 @@ public sealed class OutputTransaction : IOutputTransaction
             {
                 if (stream is not null)
                 {
-                    try { stream.Dispose(); } catch { }
+                    try
+                    {
+                        stream.Dispose();
+                    }
+                    catch { }
                 }
 
                 if (item is not null)
-                    directory.Items.Remove(index);
+                    _ = directory.Items.Remove(index);
                 if (added)
-                    _slots.Remove(index);
+                    _ = _slots.Remove(index);
                 TryDeleteRegularFile(stagePath);
 
                 if (directory.Items.Count == 0)
                     TryDeleteEmptyTransactionDirectory(directory);
                 else
                 {
-                    try { WriteManifestLocked(directory); } catch { }
+                    try
+                    {
+                        WriteManifestLocked(directory);
+                    }
+                    catch { }
                 }
 
                 if (directory.Items.Count == 0 && !Directory.Exists(directory.DirectoryPath))
-                    _directories.Remove(directory.TargetDirectory);
+                    _ = _directories.Remove(directory.TargetDirectory);
                 throw;
             }
         }
@@ -163,25 +159,29 @@ public sealed class OutputTransaction : IOutputTransaction
             ThrowIfDisposed();
             if (_commitStarted)
                 throw new InvalidOperationException("Cannot discard a stage after the commit phase has started.");
-            if (!_slots.TryGetValue(slot.Index, out StageSlot? tracked) || !ReferenceEquals(tracked, slot))
+            if (!_slots.TryGetValue(slot.Index, out var tracked) || !ReferenceEquals(tracked, slot))
                 throw new InvalidOperationException("The stage is not owned by this transaction.");
 
-            try { slot.Stream?.Dispose(); } catch { }
+            try
+            {
+                slot.Stream?.Dispose();
+            }
+            catch { }
             _observer.Checkpoint("stage.discard.before", slot.StageFilePath);
 
-            TransactionDirectory? directory = _directories.Values.FirstOrDefault(d =>
+            var directory = _directories.Values.FirstOrDefault(d =>
                 string.Equals(d.DirectoryPath, slot.TransactionDirectory, StringComparison.Ordinal));
             if (directory is null || !directory.Items.ContainsKey(slot.Index))
                 throw new InvalidOperationException("The stage manifest entry was not found.");
 
             DeleteRegularFileOrThrow(slot.StageFilePath);
-            directory.Items.Remove(slot.Index);
-            _slots.Remove(slot.Index);
+            _ = directory.Items.Remove(slot.Index);
+            _ = _slots.Remove(slot.Index);
 
             if (directory.Items.Count == 0)
             {
                 DeleteTransactionDirectoryLocked(directory);
-                _directories.Remove(directory.TargetDirectory);
+                _ = _directories.Remove(directory.TargetDirectory);
             }
             else
             {
@@ -218,11 +218,10 @@ public sealed class OutputTransaction : IOutputTransaction
                     return Task.FromResult(CompletePreCommitFailureLocked(result, "Commit pre-check failed", ex));
                 }
 
-                List<string> sourcePaths = allSourcePaths
+                List<string> sourcePaths = [.. allSourcePaths
                     .Select(OutputPath.Normalize)
                     .Concat(staged.Select(slot => OutputPath.Normalize(slot.SourcePath)))
-                    .Distinct(PathComparer)
-                    .ToList();
+                    .Distinct(PathComparer)];
 
                 OutputPlan rechecked;
                 List<CommitRecord> records;
@@ -241,7 +240,11 @@ public sealed class OutputTransaction : IOutputTransaction
                     {
                         result.Conflicts.AddRange(rechecked.Conflicts);
                         result.EnvironmentFailure = true;
-                        try { _observer.Checkpoint("commit.recheck.conflict", null); } catch { }
+                        try
+                        {
+                            _observer.Checkpoint("commit.recheck.conflict", null);
+                        }
+                        catch { }
                         CleanupStagedLocked(result.CleanupFailures);
                         return Task.FromResult(result);
                     }
@@ -250,7 +253,7 @@ public sealed class OutputTransaction : IOutputTransaction
                         throw new InvalidOperationException("The commit re-check returned an unexpected entry count.");
 
                     records = BuildCommitRecordsLocked(staged, rechecked);
-                    foreach (TransactionDirectory directory in records.Select(record => record.Item.Directory).Distinct())
+                    foreach (var directory in records.Select(record => record.Item.Directory).Distinct())
                         WriteManifestLocked(directory);
                 }
                 catch (Exception ex)
@@ -268,7 +271,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 }
 
                 bool stop = false;
-                foreach (CommitRecord record in records)
+                foreach (var record in records)
                 {
                     if (stop)
                     {
@@ -335,7 +338,11 @@ public sealed class OutputTransaction : IOutputTransaction
                 return Task.FromResult(result);
             }
 
-            try { _observer.Checkpoint("abort.before", null); } catch { }
+            try
+            {
+                _observer.Checkpoint("abort.before", null);
+            }
+            catch { }
             CleanupStagedLocked(result.Failures);
         }
 
@@ -349,9 +356,13 @@ public sealed class OutputTransaction : IOutputTransaction
             if (_disposed)
                 return ValueTask.CompletedTask;
             _disposed = true;
-            foreach (StageSlot slot in _slots.Values)
+            foreach (var slot in _slots.Values)
             {
-                try { slot.Stream?.Dispose(); } catch { }
+                try
+                {
+                    slot.Stream?.Dispose();
+                }
+                catch { }
             }
         }
 
@@ -362,7 +373,7 @@ public sealed class OutputTransaction : IOutputTransaction
         string targetDirectory,
         CancellationToken cancellationToken)
     {
-        if (_directories.TryGetValue(targetDirectory, out TransactionDirectory? existing))
+        if (_directories.TryGetValue(targetDirectory, out var existing))
             return existing;
 
         if (!Directory.Exists(targetDirectory))
@@ -381,7 +392,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 string candidate = Path.Combine(targetDirectory, name);
                 if (OutputPath.GetEntryKind(candidate) != EntryKind.Missing)
                     continue;
-                Directory.CreateDirectory(candidate);
+                _ = Directory.CreateDirectory(candidate);
                 transactionDirectory = candidate;
                 created = true;
                 break;
@@ -416,36 +427,34 @@ public sealed class OutputTransaction : IOutputTransaction
         OutputPlan rechecked)
     {
         var entriesBySource = new Dictionary<string, OutputPlanEntry>(PathComparer);
-        foreach (OutputPlanEntry entry in rechecked.Entries)
+        foreach (var entry in rechecked.Entries)
         {
             if (!entriesBySource.TryAdd(entry.SourcePath, entry))
                 throw new InvalidOperationException("The commit re-check returned duplicate source entries.");
         }
 
         var records = new List<CommitRecord>(staged.Count);
-        foreach (StageSlot slot in staged)
+        foreach (var slot in staged)
         {
             string source = OutputPath.Normalize(slot.SourcePath);
-            if (!entriesBySource.TryGetValue(source, out OutputPlanEntry? entry))
+            if (!entriesBySource.TryGetValue(source, out var entry))
                 throw new InvalidOperationException("The commit re-check did not return an entry for a staged source.");
 
-            TransactionDirectory? directory = _directories.Values.FirstOrDefault(d =>
+            var directory = _directories.Values.FirstOrDefault(d =>
                 string.Equals(d.DirectoryPath, slot.TransactionDirectory, StringComparison.Ordinal));
-            if (directory is null || !directory.Items.TryGetValue(slot.Index, out TransactionItem? item))
+            if (directory is null || !directory.Items.TryGetValue(slot.Index, out var item))
                 throw new InvalidOperationException("The staged entry was not found in the transaction manifest.");
 
             item.DesiredTargetPath = entry.DesiredTargetPath;
             item.TargetPath = entry.TargetPath;
             item.IsInPlace = entry.IsInPlace;
-            if (item.State != TransactionState.Staged)
+            if (item.State != TransactionState.STAGED)
                 throw new InvalidOperationException("Only staged items may enter commit.");
 
             records.Add(new CommitRecord(slot, item, entry, directory));
         }
 
-        return records
-            .OrderBy(record => record.Item.SourcePath, StringComparer.Ordinal)
-            .ToList();
+        return [.. records.OrderBy(record => record.Item.SourcePath, StringComparer.Ordinal)];
     }
 
     private void CommitItemLocked(
@@ -454,10 +463,10 @@ public sealed class OutputTransaction : IOutputTransaction
         ref bool stop,
         Action<CommitItemResult>? onItemCompleted)
     {
-        StageSlot slot = record.Slot;
-        TransactionItem item = record.Item;
-        TransactionDirectory directory = record.Item.Directory;
-        OutputPlanEntry entry = record.Entry;
+        var slot = record.Slot;
+        var item = record.Item;
+        var directory = record.Item.Directory;
+        var entry = record.Entry;
         string source = item.SourcePath;
         string target = entry.TargetPath;
         string sourceBackupPath = Path.Combine(directory.DirectoryPath, item.SourceBackupFile);
@@ -468,7 +477,7 @@ public sealed class OutputTransaction : IOutputTransaction
 
         try
         {
-            EntryKind targetKind = OutputPath.GetEntryKind(target);
+            var targetKind = OutputPath.GetEntryKind(target);
             if (!inPlace && targetKind != EntryKind.Missing)
             {
                 if (targetKind == EntryKind.Directory)
@@ -494,7 +503,7 @@ public sealed class OutputTransaction : IOutputTransaction
             _observer.Checkpoint("item.stage-move.after", target);
 
             _observer.Checkpoint("item.committing-manifest.before", directory.ManifestPath);
-            item.State = TransactionState.Committing;
+            item.State = TransactionState.COMMITTING;
             WriteManifestLocked(directory);
             _observer.Checkpoint("item.committing-manifest.after", directory.ManifestPath);
 
@@ -549,7 +558,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 sourceBackupPath,
                 stageMoved,
                 stagePath,
-                out Exception? rollbackException);
+                out var rollbackException);
 
             result.EnvironmentFailure = true;
             var failure = new CommitFailure(
@@ -576,7 +585,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 return;
             }
 
-            bool recordedFailure = TryRecordFailedStateLocked(item, directory, out Exception? manifestException);
+            bool recordedFailure = TryRecordFailedStateLocked(item, directory, out var manifestException);
             if (!recordedFailure)
             {
                 stop = true;
@@ -588,7 +597,7 @@ public sealed class OutputTransaction : IOutputTransaction
                 return;
             }
 
-            if (!TryCleanupRolledBackItemLocked(item, directory, stagePath, sourceBackupPath, out Exception? cleanupException))
+            if (!TryCleanupRolledBackItemLocked(item, directory, stagePath, sourceBackupPath, out var cleanupException))
             {
                 stop = true;
                 directory.CleanupFailed = true;
@@ -608,7 +617,7 @@ public sealed class OutputTransaction : IOutputTransaction
         try
         {
             _observer.Checkpoint("item.committed-manifest.before", directory.ManifestPath);
-            item.State = TransactionState.Committed;
+            item.State = TransactionState.COMMITTED;
             WriteManifestLocked(directory);
             _observer.Checkpoint("item.committed-manifest.after", directory.ManifestPath);
 
@@ -689,7 +698,7 @@ public sealed class OutputTransaction : IOutputTransaction
         failure = null;
         try
         {
-            item.State = TransactionState.Failed;
+            item.State = TransactionState.FAILED;
             WriteManifestLocked(directory);
             return true;
         }
@@ -734,15 +743,19 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private void CleanupStagedLocked(List<string> failures)
     {
-        foreach (StageSlot slot in _slots.Values.ToList())
+        foreach (var slot in _slots.Values.ToList())
         {
-            try { slot.Stream?.Dispose(); } catch { }
+            try
+            {
+                slot.Stream?.Dispose();
+            }
+            catch { }
         }
 
-        foreach (TransactionDirectory directory in _directories.Values.ToList())
+        foreach (var directory in _directories.Values.ToList())
         {
             bool safe = directory.Items.Values.All(item =>
-                (item.State == TransactionState.Staged || item.State == TransactionState.Failed) &&
+                (item.State == TransactionState.STAGED || item.State == TransactionState.FAILED) &&
                 OutputPath.GetEntryKind(Path.Combine(directory.DirectoryPath, item.SourceBackupFile)) == EntryKind.Missing);
 
             if (!safe)
@@ -759,8 +772,8 @@ public sealed class OutputTransaction : IOutputTransaction
                 try
                 {
                     DeleteFileIfExists(stage);
-                    directory.Items.Remove(index);
-                    _slots.Remove(index);
+                    _ = directory.Items.Remove(index);
+                    _ = _slots.Remove(index);
                 }
                 catch (Exception ex)
                 {
@@ -781,13 +794,13 @@ public sealed class OutputTransaction : IOutputTransaction
             }, directory, failures);
 
             if (!directory.CleanupFailed)
-                _directories.Remove(directory.TargetDirectory);
+                _ = _directories.Remove(directory.TargetDirectory);
         }
     }
 
     private void CleanupFinalDirectoriesLocked(CommitResult result)
     {
-        foreach (TransactionDirectory directory in _directories.Values.ToList())
+        foreach (var directory in _directories.Values.ToList())
         {
             if (directory.CleanupFailed)
                 continue;
@@ -799,15 +812,15 @@ public sealed class OutputTransaction : IOutputTransaction
                     DeleteTransactionDirectoryLocked(directory);
                 }, directory, result.CleanupFailures);
                 if (!directory.CleanupFailed)
-                    _directories.Remove(directory.TargetDirectory);
+                    _ = _directories.Remove(directory.TargetDirectory);
                 continue;
             }
 
-            if (directory.Items.Values.Any(item => item.State != TransactionState.Committed && item.State != TransactionState.Failed))
+            if (directory.Items.Values.Any(item => item.State is not TransactionState.COMMITTED and not TransactionState.FAILED))
                 continue;
 
             bool hasFiles = false;
-            foreach (TransactionItem item in directory.Items.Values)
+            foreach (var item in directory.Items.Values)
             {
                 if (OutputPath.GetEntryKind(Path.Combine(directory.DirectoryPath, item.StageFile)) != EntryKind.Missing ||
                     OutputPath.GetEntryKind(Path.Combine(directory.DirectoryPath, item.SourceBackupFile)) != EntryKind.Missing)
@@ -831,7 +844,7 @@ public sealed class OutputTransaction : IOutputTransaction
             }, directory, result.CleanupFailures);
 
             if (!directory.CleanupFailed)
-                _directories.Remove(directory.TargetDirectory);
+                _ = _directories.Remove(directory.TargetDirectory);
         }
 
         if (result.CleanupFailures.Count > 0)
@@ -861,7 +874,7 @@ public sealed class OutputTransaction : IOutputTransaction
         string temp = directory.ManifestPath + ".next";
         if (File.Exists(temp))
             File.Delete(temp);
-        foreach (TransactionItem item in directory.Items.Values)
+        foreach (var item in directory.Items.Values)
         {
             if (OutputPath.GetEntryKind(Path.Combine(directory.DirectoryPath, item.StageFile)) != EntryKind.Missing ||
                 OutputPath.GetEntryKind(Path.Combine(directory.DirectoryPath, item.SourceBackupFile)) != EntryKind.Missing)
@@ -877,9 +890,9 @@ public sealed class OutputTransaction : IOutputTransaction
     {
         var document = new ManifestDocument
         {
-            Version = ManifestVersion,
+            Version = MANIFEST_VERSION,
             TransactionId = directory.TransactionId,
-            Items = directory.Items.Values.ToList(),
+            Items = [.. directory.Items.Values],
         };
         string tempPath = directory.ManifestPath + ".next";
         try
@@ -939,7 +952,7 @@ public sealed class OutputTransaction : IOutputTransaction
     {
         if (OperatingSystem.IsWindows())
         {
-            FileAttributes attributes = File.GetAttributes(directory);
+            var attributes = File.GetAttributes(directory);
             File.SetAttributes(directory, attributes | FileAttributes.Hidden);
         }
         else
@@ -952,7 +965,7 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private static void MoveEntry(string source, string destination)
     {
-        EntryKind kind = OutputPath.GetEntryKind(source);
+        var kind = OutputPath.GetEntryKind(source);
         if (kind == EntryKind.Missing)
             throw new FileNotFoundException("The entry to move does not exist.", source);
         if (kind == EntryKind.Directory)
@@ -966,7 +979,7 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private static void DeleteRegularFileOrThrow(string path)
     {
-        EntryKind kind = OutputPath.GetEntryKind(path);
+        var kind = OutputPath.GetEntryKind(path);
         if (kind == EntryKind.Missing)
             return;
         if (kind != EntryKind.File)
@@ -1022,9 +1035,13 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private static void CloseStageStreams(IReadOnlyList<StageSlot> staged)
     {
-        foreach (StageSlot slot in staged)
+        foreach (var slot in staged)
         {
-            try { slot.Stream?.Dispose(); } catch { }
+            try
+            {
+                slot.Stream?.Dispose();
+            }
+            catch { }
         }
     }
 
@@ -1042,10 +1059,10 @@ public sealed class OutputTransaction : IOutputTransaction
 
     private static class TransactionState
     {
-        public const string Staged = "staged";
-        public const string Committing = "committing";
-        public const string Committed = "committed";
-        public const string Failed = "failed";
+        public const string STAGED = "staged";
+        public const string COMMITTING = "committing";
+        public const string COMMITTED = "committed";
+        public const string FAILED = "failed";
     }
 
     private sealed class ManifestDocument
@@ -1061,7 +1078,7 @@ public sealed class OutputTransaction : IOutputTransaction
         public string DirectoryPath { get; set; } = string.Empty;
         public string ManifestPath { get; set; } = string.Empty;
         public string TransactionId { get; set; } = string.Empty;
-        public SortedDictionary<int, TransactionItem> Items { get; } = new();
+        public SortedDictionary<int, TransactionItem> Items { get; } = [];
         [JsonIgnore]
         public bool CleanupFailed { get; set; }
     }
@@ -1074,7 +1091,7 @@ public sealed class OutputTransaction : IOutputTransaction
         public string TargetPath { get; set; } = string.Empty;
         public string StageFile { get; set; } = string.Empty;
         public string SourceBackupFile { get; set; } = string.Empty;
-        public string State { get; set; } = TransactionState.Staged;
+        public string State { get; set; } = TransactionState.STAGED;
         public bool IsInPlace { get; set; }
         [JsonIgnore]
         public TransactionDirectory Directory { get; set; } = null!;

@@ -18,7 +18,7 @@ public sealed class ProjectMetadataTests
 
     private static IReadOnlyDictionary<string, string> PackageReferences()
     {
-        XDocument project = LoadXml("RanaImageTool.csproj");
+        var project = LoadXml("RanaImageTool.csproj");
         return project.Descendants()
             .Where(element => element.Name.LocalName == "PackageReference")
             .ToDictionary(
@@ -31,7 +31,7 @@ public sealed class ProjectMetadataTests
     [Trait("Category", "Packaging")]
     public void Csproj_DeclaresExact502MetadataAndVersion()
     {
-        XDocument project = LoadXml("RanaImageTool.csproj");
+        var project = LoadXml("RanaImageTool.csproj");
         Assert.Equal("net10.0", Property(project, "TargetFramework"));
         Assert.Equal("5.2.0", Property(project, "Version"));
         Assert.Equal("true", Property(project, "PackAsTool"));
@@ -51,7 +51,7 @@ public sealed class ProjectMetadataTests
 
         foreach (string file in new[] { "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md" })
         {
-            XElement item = project.Descendants()
+            var item = project.Descendants()
                 .Single(element => element.Name.LocalName == "None" && element.Attribute("Update")?.Value == file);
             Assert.Equal("true", item.Attribute("Pack")?.Value);
             Assert.Equal("\\", item.Attribute("PackagePath")?.Value);
@@ -62,7 +62,7 @@ public sealed class ProjectMetadataTests
     [Trait("Category", "Packaging")]
     public void Csproj_UsesExactDirectDependencyVersions()
     {
-        IReadOnlyDictionary<string, string> packages = PackageReferences();
+        var packages = PackageReferences();
         var expected = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ExifLibNet"] = "2.1.4",
@@ -81,20 +81,19 @@ public sealed class ProjectMetadataTests
     [Trait("Category", "Packaging")]
     public void SdkAndRestoreConfigurationAreLockedAndMatchGuide()
     {
-        using JsonDocument sdk = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "global.json")));
-        JsonElement sdkElement = sdk.RootElement.GetProperty("sdk");
+        using var sdk = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "global.json")));
+        var sdkElement = sdk.RootElement.GetProperty("sdk");
         Assert.Equal("10.0.404", sdkElement.GetProperty("version").GetString());
         Assert.Equal("disable", sdkElement.GetProperty("rollForward").GetString());
         Assert.False(sdkElement.GetProperty("allowPrerelease").GetBoolean());
 
-        XDocument props = LoadXml("Directory.Build.props");
+        var props = LoadXml("Directory.Build.props");
         Assert.Equal("true", Property(props, "RestorePackagesWithLockFile"));
 
-        XDocument solution = LoadXml("RanaImageTool.slnx");
-        string[] projects = solution.Descendants()
+        var solution = LoadXml("RanaImageTool.slnx");
+        string[] projects = [.. solution.Descendants()
             .Where(element => element.Name.LocalName == "Project")
-            .Select(element => element.Attribute("Path")?.Value ?? string.Empty)
-            .ToArray();
+            .Select(element => element.Attribute("Path")?.Value ?? string.Empty)];
         Assert.Contains("RanaImageTool.csproj", projects);
         Assert.Contains("tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj", projects);
 
@@ -126,22 +125,22 @@ public sealed class ProjectMetadataTests
 
         foreach (string ignored in new[] { ".docs-local/review.md", ".DS_Store", "nupkg/RanaImageTool.5.2.0.nupkg" })
         {
-            ProcessResult result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", ignored);
+            var result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", ignored);
             Assert.True(result.ExitCode == 0, $"Expected to be ignored by .gitignore: {ignored}");
         }
 
         foreach (string kept in new[] { "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md", "packages.lock.json", "tests/RanaImageTool.Tests/packages.lock.json", "sixlabors.lic" })
         {
-            ProcessResult result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", kept);
+            var result = await PackagingTestSupport.GitAsync(Root, "check-ignore", "--no-index", "-q", kept);
             Assert.True(result.ExitCode != 0, $"Must not be ignored by .gitignore: {kept}");
         }
 
         Assert.Contains("*.sh text eol=lf", File.ReadAllText(Path.Combine(Root, ".gitattributes")), StringComparison.Ordinal);
 
-        ProcessResult trackedLicense = await PackagingTestSupport.GitAsync(Root, "ls-files", "--error-unmatch", "sixlabors.lic");
+        var trackedLicense = await PackagingTestSupport.GitAsync(Root, "ls-files", "--error-unmatch", "sixlabors.lic");
         Assert.True(trackedLicense.ExitCode == 0, $"sixlabors.lic must be tracked in Git: {trackedLicense.StdErr}");
 
-        ProcessResult trackedMacFiles = await PackagingTestSupport.GitAsync(Root, "ls-files", "--", ".DS_Store", "tests/.DS_Store", "tests/RanaImageTool.Tests/.DS_Store", ".github/.DS_Store");
+        var trackedMacFiles = await PackagingTestSupport.GitAsync(Root, "ls-files", "--", ".DS_Store", "tests/.DS_Store", "tests/RanaImageTool.Tests/.DS_Store", ".github/.DS_Store");
         Assert.True(trackedMacFiles.ExitCode == 0);
         Assert.Equal(string.Empty, trackedMacFiles.StdOut.Trim());
     }
@@ -164,10 +163,10 @@ public sealed class ProjectMetadataTests
         Assert.DoesNotContain("RanaImageTool trans", readme, StringComparison.OrdinalIgnoreCase);
 
         string[] unsupported =
-        {
+        [
             "--jobs", "--dry-run", "--follow-symlinks", "--allow-empty",
             "--keep-original", "--delete-originals", "--overwrite", "--background",
-        };
+        ];
         foreach (string option in unsupported)
             Assert.DoesNotContain(option, readme, StringComparison.Ordinal);
 
@@ -181,28 +180,28 @@ public sealed class ProjectMetadataTests
             Assert.Contains(required, readme, StringComparison.Ordinal);
         }
 
-        string[] commands = { "webp", "convert", "setppi", "scan" };
+        string[] commands = ["webp", "convert", "setppi", "scan"];
         var helpOptions = new HashSet<string>(StringComparer.Ordinal);
-        CliResult rootHelp = await CliTestHost.RunAsync(new[] { "--help" });
+        var rootHelp = await CliTestHost.RunAsync(["--help"]);
         Assert.Equal(0, rootHelp.ExitCode);
         foreach (Match match in Regex.Matches(rootHelp.StdOut, @"--[a-z][a-z-]*"))
-            helpOptions.Add(match.Value);
+            _ = helpOptions.Add(match.Value);
 
         foreach (string command in commands)
         {
-            CliResult help = await CliTestHost.RunAsync(new[] { command, "--help" });
+            var help = await CliTestHost.RunAsync([command, "--help"]);
             Assert.Equal(0, help.ExitCode);
             Assert.Contains(command, help.StdOut, StringComparison.Ordinal);
             Assert.Contains("Usage:", help.StdOut, StringComparison.Ordinal);
             foreach (Match match in Regex.Matches(help.StdOut, @"--[a-z][a-z-]*"))
-                helpOptions.Add(match.Value);
+                _ = helpOptions.Add(match.Value);
             Assert.Contains($"RanaImageTool {command}", help.StdOut, StringComparison.Ordinal);
         }
 
         foreach (string option in helpOptions)
             Assert.Contains(option, readme, StringComparison.Ordinal);
 
-        CliResult convertHelp = await CliTestHost.RunAsync(new[] { "convert", "--help" });
+        var convertHelp = await CliTestHost.RunAsync(["convert", "--help"]);
         Assert.Contains("Existing targets", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("never renamed or overwritten", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("--on-conflict", convertHelp.StdOut, StringComparison.Ordinal);
@@ -211,13 +210,13 @@ public sealed class ProjectMetadataTests
         Assert.Contains("Cannot combine with --quiet", convertHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("no progress", convertHelp.StdOut, StringComparison.Ordinal);
 
-        CliResult ppiHelp = await CliTestHost.RunAsync(new[] { "setppi", "--help" });
+        var ppiHelp = await CliTestHost.RunAsync(["setppi", "--help"]);
         Assert.Contains("1 to 65535", ppiHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Omitting the value uses 144", ppiHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Default when --val is omitted", ppiHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Cannot be combined with --val", ppiHelp.StdOut, StringComparison.Ordinal);
 
-        CliResult scanHelp = await CliTestHost.RunAsync(new[] { "scan", "--help" });
+        var scanHelp = await CliTestHost.RunAsync(["scan", "--help"]);
         Assert.Contains("extension only", scanHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("Count includes unreadable files", scanHelp.StdOut, StringComparison.Ordinal);
         Assert.Contains("List skipped/unreadable paths", scanHelp.StdOut, StringComparison.Ordinal);
@@ -235,7 +234,7 @@ public sealed class ProjectMetadataTests
         })
         {
             foreach (var package in PackagingTestSupport.ReadLockPackages(lockFile))
-                expected.Add((package.Package, package.Version));
+                _ = expected.Add((package.Package, package.Version));
         }
 
         var notices = PackagingTestSupport.ReadThirdPartyRows(Root).ToHashSet();
@@ -262,7 +261,7 @@ public sealed class ProjectMetadataTests
     [Trait("Category", "Packaging")]
     public async Task InformationalVersionIncludesRequiredCommitHash()
     {
-        ProcessResult head = await PackagingTestSupport.GitAsync(Root, "rev-parse", "HEAD");
+        var head = await PackagingTestSupport.GitAsync(Root, "rev-parse", "HEAD");
         Assert.Equal(0, head.ExitCode);
         string commit = head.StdOut.Trim();
         string version = RanaImageTool.RanaImageApplication.GetVersion();

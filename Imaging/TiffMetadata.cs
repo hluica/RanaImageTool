@@ -8,7 +8,7 @@ internal sealed class TiffEntry
     public ushort Type { get; init; }
     public uint Count { get; init; }
     public byte[] InlineValue { get; init; } = [];
-   public byte[] Data { get; init; } = [];
+    public byte[] Data { get; init; } = [];
     public bool IsNew { get; init; }
     public long DataSize => Data.LongLength;
 }
@@ -23,8 +23,18 @@ internal sealed class TiffDocument
 
     private static readonly Dictionary<ushort, int> TypeSizes = new()
     {
-        [1] = 1, [2] = 1, [3] = 2, [4] = 4, [5] = 8, [6] = 1, [7] = 1,
-        [8] = 2, [9] = 4, [10] = 8, [11] = 4, [12] = 8,
+        [1] = 1,
+        [2] = 1,
+        [3] = 2,
+        [4] = 4,
+        [5] = 8,
+        [6] = 1,
+        [7] = 1,
+        [8] = 2,
+        [9] = 4,
+        [10] = 8,
+        [11] = 4,
+        [12] = 8,
     };
 
     public static TiffDocument Parse(byte[] bytes)
@@ -32,14 +42,8 @@ internal sealed class TiffDocument
         if (bytes.Length < 8)
             throw new FormatException("TIFF header is truncated.");
 
-        bool little;
-        if (bytes[0] == 'I' && bytes[1] == 'I')
-            little = true;
-        else if (bytes[0] == 'M' && bytes[1] == 'M')
-            little = false;
-        else
-            throw new FormatException("TIFF byte order marker is invalid.");
-
+        bool little = (bytes[0] == 'I' && bytes[1] == 'I')
+            || (bytes[0] == 'M' && bytes[1] == 'M' ? false : throw new FormatException("TIFF byte order marker is invalid."));
         ushort magic = ReadUInt16(bytes.AsSpan(2, 2), little);
         if (magic != 42)
             throw new FormatException("TIFF magic number is invalid.");
@@ -50,14 +54,14 @@ internal sealed class TiffDocument
 
         int offset = (int)ifdOffset;
         ushort count = ReadUInt16(bytes.AsSpan(offset, 2), little);
-        long tableEnd = (long)offset + 2 + (long)count * 12 + 4;
+        long tableEnd = (long)offset + 2 + ((long)count * 12) + 4;
         if (tableEnd > bytes.Length)
             throw new FormatException("TIFF IFD is truncated.");
 
         var entries = new List<TiffEntry>(count);
         for (int i = 0; i < count; i++)
         {
-            int entryOffset = offset + 2 + i * 12;
+            int entryOffset = offset + 2 + (i * 12);
             ushort tag = ReadUInt16(bytes.AsSpan(entryOffset, 2), little);
             ushort type = ReadUInt16(bytes.AsSpan(entryOffset + 2, 2), little);
             uint entryCount = ReadUInt32(bytes.AsSpan(entryOffset + 4, 4), little);
@@ -65,7 +69,7 @@ internal sealed class TiffDocument
                 throw new FormatException("TIFF field type is not supported.");
 
             long dataSizeLong = (long)entryCount * typeSize;
-            if (dataSizeLong < 0 || dataSizeLong > int.MaxValue)
+            if (dataSizeLong is < 0 or > int.MaxValue)
                 throw new FormatException("TIFF field size is invalid.");
             int dataSize = (int)dataSizeLong;
             byte[] valueField = bytes.AsSpan(entryOffset + 8, 4).ToArray();
@@ -105,18 +109,18 @@ internal sealed class TiffDocument
 
     public ushort? GetShort(ushort tag)
     {
-        TiffEntry? entry = Entries.FirstOrDefault(e => e.Tag == tag);
-        if (entry is null || entry.Type != 3 || entry.Count < 1 || entry.Data.Length < 2)
-            return null;
-        return ReadUInt16(entry.Data.AsSpan(0, 2), LittleEndian);
+        var entry = Entries.FirstOrDefault(e => e.Tag == tag);
+        return entry is null || entry.Type != 3 || entry.Count < 1 || entry.Data.Length < 2
+            ? null
+            : ReadUInt16(entry.Data.AsSpan(0, 2), LittleEndian);
     }
 
     public (uint Numerator, uint Denominator)? GetRational(ushort tag)
     {
-        TiffEntry? entry = Entries.FirstOrDefault(e => e.Tag == tag);
-        if (entry is null || entry.Type != 5 || entry.Count < 1 || entry.Data.Length < 8)
-            return null;
-        return (ReadUInt32(entry.Data.AsSpan(0, 4), LittleEndian),
+        var entry = Entries.FirstOrDefault(e => e.Tag == tag);
+        return entry is null || entry.Type != 5 || entry.Count < 1 || entry.Data.Length < 8
+            ? null
+            : (ReadUInt32(entry.Data.AsSpan(0, 4), LittleEndian),
                 ReadUInt32(entry.Data.AsSpan(4, 4), LittleEndian));
     }
 
@@ -139,7 +143,7 @@ internal sealed class TiffDocument
     {
         get
         {
-            TiffEntry? entry = Entries.FirstOrDefault(e => e.Tag == 0x0112);
+            var entry = Entries.FirstOrDefault(e => e.Tag == 0x0112);
             return entry is { Type: 3, Count: 1 } && GetShort(0x0112) is >= 1 and <= 8;
         }
     }
@@ -182,10 +186,10 @@ internal sealed class TiffDocument
 
     public static byte[]? Rewrite(byte[] bytes, int? targetPpi, bool preserveValidOrientation)
     {
-        TiffDocument document = Parse(bytes);
+        var document = Parse(bytes);
         bool little = document.LittleEndian;
         var retained = new List<TiffEntry>();
-        foreach (TiffEntry entry in document.Entries)
+        foreach (var entry in document.Entries)
         {
             if (entry.Tag is 0x011A or 0x011B or 0x0128)
                 continue;
@@ -213,15 +217,15 @@ internal sealed class TiffDocument
 
         retained.Sort((a, b) => a.Tag.CompareTo(b.Tag));
         int entryCount = retained.Count;
-        int tableSize = 2 + entryCount * 12 + 4;
+        int tableSize = 2 + (entryCount * 12) + 4;
         int newIfdOffset = (bytes.Length + 1) & ~1;
         int dataStart = (newIfdOffset + tableSize + 1) & ~1;
 
-        var dataOffsets = new int[entryCount];
+        int[] dataOffsets = new int[entryCount];
         int dataEnd = dataStart;
         for (int i = 0; i < entryCount; i++)
         {
-            TiffEntry entry = retained[i];
+            var entry = retained[i];
             if (entry.DataSize > 4 && entry.IsNew)
             {
                 dataEnd = (dataEnd + 1) & ~1;
@@ -241,8 +245,8 @@ internal sealed class TiffDocument
         int entryBase = newIfdOffset + 2;
         for (int i = 0; i < entryCount; i++)
         {
-            TiffEntry entry = retained[i];
-            int offset = entryBase + i * 12;
+            var entry = retained[i];
+            int offset = entryBase + (i * 12);
             WriteUInt16(result.AsSpan(offset, 2), entry.Tag, little);
             WriteUInt16(result.AsSpan(offset + 2, 2), entry.Type, little);
             WriteUInt32(result.AsSpan(offset + 4, 4), entry.Count, little);
@@ -260,24 +264,24 @@ internal sealed class TiffDocument
                 Buffer.BlockCopy(entry.Data, 0, result, offset + 8, (int)entry.DataSize);
             }
         }
-        WriteUInt32(result.AsSpan(entryBase + entryCount * 12, 4), document.NextIfdOffset, little);
+        WriteUInt32(result.AsSpan(entryBase + (entryCount * 12), 4), document.NextIfdOffset, little);
         return result;
     }
 
     public static byte[] CreateWithResolution(int targetPpi)
     {
-        const int ifdOffset = 8;
-        const int entryCount = 3;
-        int tableSize = 2 + entryCount * 12 + 4;
-        int dataStart = (ifdOffset + tableSize + 1) & ~1;
-        const int rationalSize = 16;
-        byte[] result = new byte[dataStart + rationalSize];
+        const int IFD_OFFSET = 8;
+        const int ENTRY_COUNT = 3;
+        int tableSize = 2 + (ENTRY_COUNT * 12) + 4;
+        int dataStart = (IFD_OFFSET + tableSize + 1) & ~1;
+        const int RATIONAL_SIZE = 16;
+        byte[] result = new byte[dataStart + RATIONAL_SIZE];
         result[0] = (byte)'I';
         result[1] = (byte)'I';
         WriteUInt16(result.AsSpan(2, 2), 42, true);
-        WriteUInt32(result.AsSpan(4, 4), ifdOffset, true);
-        WriteUInt16(result.AsSpan(ifdOffset, 2), entryCount, true);
-        int entryBase = ifdOffset + 2;
+        WriteUInt32(result.AsSpan(4, 4), IFD_OFFSET, true);
+        WriteUInt16(result.AsSpan(IFD_OFFSET, 2), ENTRY_COUNT, true);
+        int entryBase = IFD_OFFSET + 2;
         WriteUInt16(result.AsSpan(entryBase, 2), 0x011A, true);
         WriteUInt16(result.AsSpan(entryBase + 2, 2), 5, true);
         WriteUInt32(result.AsSpan(entryBase + 4, 4), 1, true);

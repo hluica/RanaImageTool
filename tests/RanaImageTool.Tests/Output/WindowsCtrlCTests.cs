@@ -17,7 +17,7 @@ public sealed class WindowsCtrlCTests
         Assert.True(File.Exists(helper), "CTRL_C_EVENT helper was not copied to the test output: " + helper);
         using var temp = new TempDirectory();
         for (int i = 0; i < 24; i++)
-            OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
 
         string toolAssembly = typeof(RanaImageApplication).Assembly.Location;
         var start = new ProcessStartInfo("dotnet")
@@ -37,8 +37,8 @@ public sealed class WindowsCtrlCTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         try
         {
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
             await process.WaitForExitAsync(timeout.Token);
             string helperOut = await stdout;
             string helperErr = await stderr;
@@ -53,7 +53,11 @@ public sealed class WindowsCtrlCTests
         {
             if (!process.HasExited)
             {
-                try { process.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch { }
             }
         }
     }

@@ -22,9 +22,9 @@ public sealed class PermissionsAndTimestampsTests
             FsTestHelpers.SetUnixMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
 
         var planner = new OutputPlanner();
-        OutputPlan plan = planner.Plan([new PlanningInput(source, ".png", false)], [source]);
+        var plan = planner.Plan([new PlanningInput(source, ".png", false)], [source]);
         Assert.False(plan.HasConflicts);
-        OutputPlanEntry entry = Assert.Single(plan.Entries);
+        var entry = Assert.Single(plan.Entries);
 
         UnixFileMode? backupMode = null;
         var observer = new CheckpointObserver((stage, path) =>
@@ -33,9 +33,9 @@ public sealed class PermissionsAndTimestampsTests
                 backupMode = File.GetUnixFileMode(path);
         });
 
-        DateTime operationStart = DateTime.UtcNow;
+        var operationStart = DateTime.UtcNow;
         await using IOutputTransaction transaction = new OutputTransaction(planner, observer);
-        StageSlot slot = await transaction.CreateStageAsync(0, source, entry, CancellationToken.None);
+        var slot = await transaction.CreateStageAsync(0, source, entry, CancellationToken.None);
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(
@@ -56,8 +56,8 @@ public sealed class PermissionsAndTimestampsTests
         slot.Stream.Flush(flushToDisk: true);
         await slot.Stream.DisposeAsync();
 
-        CommitResult result = await transaction.CommitAsync([slot], [source]);
-        DateTime operationEnd = DateTime.UtcNow;
+        var result = await transaction.CommitAsync([slot], [source]);
+        var operationEnd = DateTime.UtcNow;
 
         Assert.Equal([target], result.CommittedPaths);
         Assert.False(result.EnvironmentFailure);
@@ -87,7 +87,7 @@ public sealed class PermissionsAndTimestampsTests
                 "Control ACL:\n" + RunIcacls(control) + "\nTarget ACL:\n" + RunIcacls(target));
         }
 
-        DateTime writeTime = File.GetLastWriteTimeUtc(target);
+        var writeTime = File.GetLastWriteTimeUtc(target);
         Assert.NotEqual(oldTime, writeTime);
         Assert.InRange(writeTime, operationStart.AddSeconds(-1), operationEnd.AddSeconds(1));
     }
@@ -103,19 +103,20 @@ public sealed class PermissionsAndTimestampsTests
             FsTestHelpers.SetUnixMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
         string? aclBefore = OperatingSystem.IsWindows() ? RunIcacls(source) : null;
         bool fired = false;
-        var gate = new object();
+        object gate = new();
         var observer = new CheckpointObserver((stage, _) =>
         {
             lock (gate)
             {
-                if (fired || stage != checkpoint) return;
+                if (fired || stage != checkpoint)
+                    return;
                 fired = true;
             }
 
             throw new IOException("Injected rollback failure");
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.True(File.Exists(source));
@@ -149,7 +150,7 @@ public sealed class PermissionsAndTimestampsTests
         }
 
         entries.Sort(StringComparer.Ordinal);
-        return entries.ToArray();
+        return [.. entries];
     }
 
     private static string RunIcacls(string path)
@@ -164,8 +165,6 @@ public sealed class PermissionsAndTimestampsTests
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not run icacls.");
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException("icacls failed: " + process.StandardError.ReadToEnd());
-        return output;
+        return process.ExitCode != 0 ? throw new InvalidOperationException("icacls failed: " + process.StandardError.ReadToEnd()) : output;
     }
 }

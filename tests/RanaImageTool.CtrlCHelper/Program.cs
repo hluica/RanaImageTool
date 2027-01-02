@@ -8,8 +8,8 @@ namespace RanaImageTool.CtrlCHelper;
 
 internal static class Program
 {
-    private const int StdOutputHandle = -11;
-    private const int StdErrorHandle = -12;
+    private const int STD_OUTPUT_HANDLE = -11;
+    private const int STD_ERROR_HANDLE = -12;
 
     public static async Task<int> Main(string[] args)
     {
@@ -38,8 +38,8 @@ internal static class Program
 
     private static async Task<int> RunWindowsAsync(string[] args)
     {
-        IntPtr outputHandle = GetStdHandle(StdOutputHandle);
-        IntPtr errorHandle = GetStdHandle(StdErrorHandle);
+        IntPtr outputHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+        IntPtr errorHandle = GetStdHandle(STD_ERROR_HANDLE);
         if (outputHandle == IntPtr.Zero || outputHandle == new IntPtr(-1)
             || errorHandle == IntPtr.Zero || errorHandle == new IntPtr(-1))
         {
@@ -69,21 +69,25 @@ internal static class Program
             for (int i = 1; i < args.Length; i++)
                 start.ArgumentList.Add(args[i]);
 
-            using Process child = Process.Start(start)
+            using var child = Process.Start(start)
                 ?? throw new InvalidOperationException("Could not start the tool process.");
             // Install the helper's ignore handler only after the child has been created so the
             // child does not inherit an ignore-CTRL_C attribute from this process.
             if (!SetConsoleCtrlHandler(IntPtr.Zero, true))
             {
-                try { child.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    child.Kill(entireProcessTree: true);
+                }
+                catch { }
                 throw new InvalidOperationException("SetConsoleCtrlHandler could not ignore CTRL_C_EVENT in the helper.");
             }
             var scanning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task stdoutTask = ForwardAsync(child.StandardOutput, parentOutWriter, scanning, forwardLine: true);
-            Task stderrTask = ForwardAsync(child.StandardError, parentErrWriter, scanning, forwardLine: false);
+            var stdoutTask = ForwardAsync(child.StandardOutput, parentOutWriter, scanning, forwardLine: true);
+            var stderrTask = ForwardAsync(child.StandardError, parentErrWriter, scanning, forwardLine: false);
             try
             {
-                Task completed = await Task.WhenAny(
+                var completed = await Task.WhenAny(
                     scanning.Task,
                     child.WaitForExitAsync(),
                     Task.Delay(TimeSpan.FromSeconds(30))).ConfigureAwait(false);
@@ -96,7 +100,11 @@ internal static class Program
                 if (completed != scanning.Task)
                 {
                     parentErrWriter.WriteLine("Timed out waiting for the tool to print [INFO] Scanning.");
-                    try { child.Kill(entireProcessTree: true); } catch { }
+                    try
+                    {
+                        child.Kill(entireProcessTree: true);
+                    }
+                    catch { }
                     await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
                     return 1;
                 }
@@ -104,7 +112,11 @@ internal static class Program
                 if (!GenerateConsoleCtrlEvent(0, 0))
                 {
                     parentErrWriter.WriteLine("GenerateConsoleCtrlEvent(CTRL_C_EVENT) failed: " + Marshal.GetLastWin32Error());
-                    try { child.Kill(entireProcessTree: true); } catch { }
+                    try
+                    {
+                        child.Kill(entireProcessTree: true);
+                    }
+                    catch { }
                     await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
                     return 1;
                 }
@@ -113,7 +125,11 @@ internal static class Program
                 if (!child.HasExited)
                 {
                     parentErrWriter.WriteLine("Timed out waiting for the tool to exit after CTRL_C_EVENT.");
-                    try { child.Kill(entireProcessTree: true); } catch { }
+                    try
+                    {
+                        child.Kill(entireProcessTree: true);
+                    }
+                    catch { }
                     await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
                     return 1;
                 }
@@ -125,7 +141,11 @@ internal static class Program
             {
                 if (!child.HasExited)
                 {
-                    try { child.Kill(entireProcessTree: true); } catch { }
+                    try
+                    {
+                        child.Kill(entireProcessTree: true);
+                    }
+                    catch { }
                 }
             }
         }
@@ -148,7 +168,7 @@ internal static class Program
             {
                 await parent.WriteLineAsync(line).ConfigureAwait(false);
                 if (forwardLine && line.Contains("[INFO] Scanning", StringComparison.Ordinal))
-                    scanning.TrySetResult();
+                    _ = scanning.TrySetResult();
             }
         }
         catch (Exception ex)

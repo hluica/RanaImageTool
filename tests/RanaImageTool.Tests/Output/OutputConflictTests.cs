@@ -13,7 +13,7 @@ public sealed class OutputConflictTests
         string target = temp.CreateTextFile("a.png", "old target");
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
@@ -33,7 +33,7 @@ public sealed class OutputConflictTests
         string second = OutputTestSupport.CreateJpeg(temp.PathOf("same.jpeg"), r: 2);
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
@@ -51,10 +51,10 @@ public sealed class OutputConflictTests
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string directory = temp.PathOf("a.png");
-        Directory.CreateDirectory(directory);
+        _ = Directory.CreateDirectory(directory);
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("existing directory", result.StdErr, StringComparison.OrdinalIgnoreCase);
@@ -81,7 +81,7 @@ public sealed class OutputConflictTests
             }
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.True(fired);
         Assert.Equal(1, result.ExitCode);
@@ -103,7 +103,7 @@ public sealed class OutputConflictTests
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
@@ -121,7 +121,7 @@ public sealed class OutputConflictTests
         string jpegSource = OutputTestSupport.CreateJpeg(temp.PathOf("a.png"));
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("source path", result.StdErr, StringComparison.OrdinalIgnoreCase);
@@ -139,7 +139,7 @@ public sealed class OutputConflictTests
         string existing = temp.CreateTextFile("a.png", "old target");
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
@@ -157,7 +157,7 @@ public sealed class OutputConflictTests
         string jpg = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string jpeg = OutputTestSupport.CreateJpeg(temp.PathOf("b.jpeg"));
 
-        CliResult first = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var first = await OutputTestSupport.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(0, first.ExitCode);
         Assert.True(File.Exists(jpg));

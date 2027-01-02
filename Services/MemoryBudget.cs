@@ -15,13 +15,29 @@ public sealed class MemoryBudget(long capacityBytes)
     private TaskCompletionSource _waiters = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public long CapacityBytes { get; } = capacityBytes > 0 ? capacityBytes : throw new ArgumentOutOfRangeException(nameof(capacityBytes));
-    public long UsedBytes { get { lock (_gate) return _usedBytes; } }
-    public long PeakBytes { get { lock (_gate) return _peakBytes; } }
+    public long UsedBytes
+    {
+        get
+        {
+            lock (_gate)
+                return _usedBytes;
+        }
+    }
+    public long PeakBytes
+    {
+        get
+        {
+            lock (_gate)
+                return _peakBytes;
+        }
+    }
 
     public async ValueTask<Lease> AcquireAsync(long bytes, CancellationToken cancellationToken)
     {
-        if (bytes < 0) throw new ArgumentOutOfRangeException(nameof(bytes));
-        if (bytes > CapacityBytes) throw new MemoryBudgetExceededException(bytes, CapacityBytes);
+        if (bytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(bytes));
+        if (bytes > CapacityBytes)
+            throw new MemoryBudgetExceededException(bytes, CapacityBytes);
 
         while (true)
         {
@@ -32,7 +48,8 @@ public sealed class MemoryBudget(long capacityBytes)
                 if (_usedBytes + bytes <= CapacityBytes)
                 {
                     _usedBytes += bytes;
-                    if (_usedBytes > _peakBytes) _peakBytes = _usedBytes;
+                    if (_usedBytes > _peakBytes)
+                        _peakBytes = _usedBytes;
                     return new Lease(this, bytes);
                 }
 
@@ -48,13 +65,14 @@ public sealed class MemoryBudget(long capacityBytes)
         TaskCompletionSource previous;
         lock (_gate)
         {
-            if (bytes > _usedBytes) throw new InvalidOperationException("Memory budget lease released more bytes than are active.");
+            if (bytes > _usedBytes)
+                throw new InvalidOperationException("Memory budget lease released more bytes than are active.");
             _usedBytes -= bytes;
             previous = _waiters;
             _waiters = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
-        previous.TrySetResult();
+        _ = previous.TrySetResult();
     }
 
     public sealed class Lease : IDisposable
@@ -68,9 +86,6 @@ public sealed class MemoryBudget(long capacityBytes)
             _bytes = bytes;
         }
 
-        public void Dispose()
-        {
-            Interlocked.Exchange(ref _owner, null)?.Release(_bytes);
-        }
+        public void Dispose() => Interlocked.Exchange(ref _owner, null)?.Release(_bytes);
     }
 }

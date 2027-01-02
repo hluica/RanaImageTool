@@ -7,7 +7,7 @@ public sealed class TransactionFailureTests
 {
     private static CheckpointObserver ThrowingAt(string checkpoint)
     {
-        var gate = new object();
+        object gate = new();
         bool fired = false;
         return new CheckpointObserver((stage, _) =>
         {
@@ -28,9 +28,9 @@ public sealed class TransactionFailureTests
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string before = OutputTestSupport.Snapshot(temp.Root);
-        CheckpointObserver observer = ThrowingAt("stage.create.after");
+        var observer = ThrowingAt("stage.create.after");
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
@@ -49,9 +49,9 @@ public sealed class TransactionFailureTests
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string before = OutputTestSupport.Snapshot(temp.Root);
-        CheckpointObserver observer = ThrowingAt(checkpoint);
+        var observer = ThrowingAt(checkpoint);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
@@ -70,9 +70,9 @@ public sealed class TransactionFailureTests
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string before = OutputTestSupport.Snapshot(temp.Root);
-        CheckpointObserver observer = ThrowingAt(checkpoint);
+        var observer = ThrowingAt(checkpoint);
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
@@ -86,20 +86,20 @@ public sealed class TransactionFailureTests
     {
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        CheckpointObserver observer = ThrowingAt("txn.cleanup.before");
+        var observer = ThrowingAt("txn.cleanup.before");
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.True(File.Exists(temp.PathOf("a.png")));
         Assert.False(File.Exists(source));
-        List<string> transactions = OutputTestSupport.TransactionDirectories(temp.Root);
+        var transactions = OutputTestSupport.TransactionDirectories(temp.Root);
         string transaction = Assert.Single(transactions);
         Assert.True(File.Exists(Path.Combine(transaction, "manifest.json")));
         Assert.Contains("cleanup failed", result.StdErr, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(transaction, result.StdErr, StringComparison.Ordinal);
 
-        CliResult next = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var next = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
         Assert.Equal(1, next.ExitCode);
         Assert.Contains(transaction, next.StdErr, StringComparison.Ordinal);
         Assert.True(File.Exists(temp.PathOf("a.png")));
@@ -110,9 +110,9 @@ public sealed class TransactionFailureTests
     {
         using var temp = new TempDirectory();
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-        CheckpointObserver observer = ThrowingAt("item.committed-manifest.before");
+        var observer = ThrowingAt("item.committed-manifest.before");
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
@@ -134,13 +134,13 @@ public sealed class TransactionFailureTests
         string source = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
         string before = OutputTestSupport.Snapshot(temp.Root);
 
-        CliResult convert = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
+        var convert = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root]);
         Assert.Equal(1, convert.ExitCode);
         Assert.Contains(txn, convert.StdErr, StringComparison.Ordinal);
         Assert.Equal(before, OutputTestSupport.Snapshot(temp.Root));
         Assert.False(File.Exists(temp.PathOf("a.png")));
 
-        CliResult scan = await OutputTestSupport.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+        var scan = await OutputTestSupport.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
         Assert.Equal(1, scan.ExitCode);
         Assert.Contains(txn, scan.StdErr, StringComparison.Ordinal);
         Assert.True(File.Exists(source));

@@ -18,7 +18,7 @@ public sealed class ScanCommand(ScanProcessor scanProcessor) : AsyncCommand<Comm
     private async Task<int> ExecuteCoreAsync(CommonSettings settings, CancellationToken cancellationToken)
     {
         var options = new Models.ScanOptions(settings.Path, settings.IncludeHidden, settings.Verbose, settings.Quiet);
-        Models.ScanSummary summary = await _scanProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
+        var summary = await _scanProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
         return summary.ExitCode;
     }
 }

@@ -13,12 +13,12 @@ public sealed class CancellationTests
     public async Task PreCanceledBatchTokenReturns130WithoutTouchingFiles()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("a.jpg", "source");
+        _ = temp.CreateTextFile("a.jpg", "source");
         string before = OutputTestSupport.Snapshot(temp.Root);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], null, cts.Token);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], null, cts.Token);
 
         Assert.Equal(130, result.ExitCode);
         Assert.Contains("[CANCELLED]", result.StdErr, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class CancellationTests
         string before = OutputTestSupport.Snapshot(temp.Root);
         using var cts = new CancellationTokenSource();
         bool fired = false;
-        var gate = new object();
+        object gate = new();
         var observer = new CheckpointObserver((stage, _) =>
         {
             lock (gate)
@@ -54,7 +54,7 @@ public sealed class CancellationTests
             cts.Cancel();
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer, cts.Token);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer, cts.Token);
 
         Assert.Equal(130, result.ExitCode);
         Assert.Contains("[CANCELLED]", result.StdErr, StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public sealed class CancellationTests
         string target = temp.PathOf("a.png");
         using var cts = new CancellationTokenSource();
         bool fired = false;
-        var gate = new object();
+        object gate = new();
         var observer = new CheckpointObserver((stage, _) =>
         {
             lock (gate)
@@ -88,7 +88,7 @@ public sealed class CancellationTests
             cts.Cancel();
         });
 
-        CliResult result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer, cts.Token);
+        var result = await OutputTestSupport.RunAsync(["convert", "-p", temp.Root], observer, cts.Token);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[SUCCESS]", result.StdOut, StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public sealed class CancellationTests
 
         using var temp = new TempDirectory();
         for (int i = 0; i < 24; i++)
-            OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
 
         string toolAssembly = typeof(RanaImageApplication).Assembly.Location;
         var start = new ProcessStartInfo("dotnet")
@@ -135,7 +135,7 @@ public sealed class CancellationTests
             Assert.False(process.HasExited, "Batch exited before SIGINT could be sent; increase fixture workload.");
             using var kill = Process.Start("/bin/kill", ["-INT", process.Id.ToString()]);
             Assert.NotNull(kill);
-            kill.WaitForExit(5_000);
+            _ = kill.WaitForExit(5_000);
 
             using var timeout = new CancellationTokenSource(30_000);
             await process.WaitForExitAsync(timeout.Token);
@@ -148,7 +148,11 @@ public sealed class CancellationTests
         {
             if (!process.HasExited)
             {
-                try { process.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch { }
             }
         }
     }
@@ -161,7 +165,7 @@ public sealed class CancellationTests
 
         using var temp = new TempDirectory();
         for (int i = 0; i < 24; i++)
-            OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf($"image-{i:00}.jpg"), 2000, 2000, (byte)i);
 
         string toolAssembly = typeof(RanaImageApplication).Assembly.Location;
         var start = new ProcessStartInfo("dotnet")
@@ -198,7 +202,7 @@ public sealed class CancellationTests
             await process.WaitForExitAsync(timeout.Token);
             Assert.NotEmpty(OutputTestSupport.TransactionDirectories(temp.Root));
 
-            CliResult next = await OutputTestSupport.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+            var next = await OutputTestSupport.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
             Assert.Equal(1, next.ExitCode);
             Assert.Contains("leftover transaction", next.StdErr, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(txn!, next.StdErr, StringComparison.Ordinal);
@@ -207,7 +211,11 @@ public sealed class CancellationTests
         {
             if (!process.HasExited)
             {
-                try { process.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch { }
             }
         }
     }

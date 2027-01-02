@@ -11,7 +11,11 @@ internal sealed class RecordingProgressUi : IProgressUi
 
     public IReadOnlyList<RecordingStage> Stages
     {
-        get { lock (_gate) return _stages.ToList(); }
+        get
+        {
+            lock (_gate)
+                return [.. _stages];
+        }
     }
 
     public async Task<T> RunAsync<T>(
@@ -45,15 +49,9 @@ internal sealed class RecordingProgressUi : IProgressUi
         public long Advances => Interlocked.Read(ref _advances);
         public bool Completed => Volatile.Read(ref _completed) != 0;
 
-        public void Advance(long amount)
-        {
-            Interlocked.Add(ref _advances, amount);
-        }
+        public void Advance(long amount) => _ = Interlocked.Add(ref _advances, amount);
 
-        public void MarkCompleted()
-        {
-            Interlocked.Exchange(ref _completed, 1);
-        }
+        public void MarkCompleted() => _ = Interlocked.Exchange(ref _completed, 1);
     }
 
     private sealed class RecordingHandle(RecordingStage stage) : IProgressHandle

@@ -24,10 +24,7 @@ public sealed class TerminalColorTests
     [InlineData(false, null, "DUMB", false)]
     [InlineData(false, null, null, true)]
     [InlineData(false, null, "", true)]
-    public void ColorDecisionRequiresTerminalWithoutNoColorOrDumbTerm(bool isRedirected, string? noColor, string? term, bool expected)
-    {
-        Assert.Equal(expected, ConsoleOutputCapabilities.ShouldUseColor(isRedirected, noColor, term));
-    }
+    public void ColorDecisionRequiresTerminalWithoutNoColorOrDumbTerm(bool isRedirected, string? noColor, string? term, bool expected) => Assert.Equal(expected, ConsoleOutputCapabilities.ShouldUseColor(isRedirected, noColor, term));
 
     [Theory]
     [InlineData("[INFO]", "grey")]
@@ -36,10 +33,7 @@ public sealed class TerminalColorTests
     [InlineData("[ERROR]", "red")]
     [InlineData("[PARTIAL]", "yellow")]
     [InlineData("[CANCELLED]", "yellow")]
-    public void TagMarkupUsesSpectreStyles(string tag, string style)
-    {
-        Assert.Equal($"[{style}]{Markup.Escape(tag)}[/] sample", ConsoleMarkup.ForLine(tag + " sample", useColor: true));
-    }
+    public void TagMarkupUsesSpectreStyles(string tag, string style) => Assert.Equal($"[{style}]{Markup.Escape(tag)}[/] sample", ConsoleMarkup.ForLine(tag + " sample", useColor: true));
 
     [Fact]
     public void VerboseLinesAreGreyForTheWholeLineAndHaveNoTag()
@@ -257,8 +251,8 @@ public sealed class TerminalColorTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        IAnsiConsole stdout = ConsoleOutputFactory.Create(output, outputColor);
-        IAnsiConsole stderr = ConsoleOutputFactory.Create(error, errorColor);
+        var stdout = ConsoleOutputFactory.Create(output, outputColor);
+        var stderr = ConsoleOutputFactory.Create(error, errorColor);
         var console = new AppConsole(
             stdout,
             stderr,

@@ -7,7 +7,7 @@ namespace RanaImageTool.Tests.Cli;
 [Trait("Category", "CLI")]
 public sealed class CommandLineParserTests
 {
-    private const string Cwd = "/tmp/rana-parser-cwd";
+    private const string CWD = "/tmp/rana-parser-cwd";
 
     [Theory]
     [InlineData("webp", CommandKind.Webp)]
@@ -16,7 +16,7 @@ public sealed class CommandLineParserTests
     [InlineData("scan", CommandKind.Scan)]
     public void ParsesSupportedCommands(string command, CommandKind expected)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse([command], Cwd);
+        var parsed = CommandLineParser.Parse([command], CWD);
         Assert.Equal(CliAction.Run, parsed.Action);
         Assert.Equal(expected, parsed.Kind);
         Assert.Null(parsed.Error);
@@ -25,9 +25,9 @@ public sealed class CommandLineParserTests
     [Fact]
     public void DefaultsUseCurrentDirectoryFailPolicyAndLinearPpi()
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(["setppi"], Cwd);
+        var parsed = CommandLineParser.Parse(["setppi"], CWD);
         var settings = Assert.IsType<PpiSettings>(parsed.Settings);
-        Assert.Equal(Cwd, settings.Path);
+        Assert.Equal(CWD, settings.Path);
         Assert.Equal(1024, settings.MemoryBudgetMiB);
         Assert.Null(settings.FixedPpi);
         Assert.True(settings.Linear);
@@ -43,12 +43,12 @@ public sealed class CommandLineParserTests
     [InlineData("65535")]
     public void ValAcceptsRangeAndSeparateOrInlineValue(string value)
     {
-        ParsedInvocation separate = CommandLineParser.Parse(["setppi", "--val", value], Cwd);
+        var separate = CommandLineParser.Parse(["setppi", "--val", value], CWD);
         var separateSettings = Assert.IsType<PpiSettings>(separate.Settings);
         Assert.Equal(int.Parse(value), separateSettings.FixedPpi);
         Assert.False(separateSettings.Linear);
 
-        ParsedInvocation inline = CommandLineParser.Parse(["setppi", $"--val={value}"], Cwd);
+        var inline = CommandLineParser.Parse(["setppi", $"--val={value}"], CWD);
         var inlineSettings = Assert.IsType<PpiSettings>(inline.Settings);
         Assert.Equal(int.Parse(value), inlineSettings.FixedPpi);
         Assert.False(inlineSettings.Linear);
@@ -57,12 +57,12 @@ public sealed class CommandLineParserTests
     [Fact]
     public void ValWithoutValueUses144BeforeEndOrAnotherOption()
     {
-        ParsedInvocation atEnd = CommandLineParser.Parse(["setppi", "--val"], Cwd);
+        var atEnd = CommandLineParser.Parse(["setppi", "--val"], CWD);
         var endSettings = Assert.IsType<PpiSettings>(atEnd.Settings);
         Assert.Equal(144, endSettings.FixedPpi);
         Assert.False(endSettings.Linear);
 
-        ParsedInvocation beforeOption = CommandLineParser.Parse(["setppi", "--val", "--quiet"], Cwd);
+        var beforeOption = CommandLineParser.Parse(["setppi", "--val", "--quiet"], CWD);
         var beforeSettings = Assert.IsType<PpiSettings>(beforeOption.Settings);
         Assert.Equal(144, beforeSettings.FixedPpi);
         Assert.False(beforeSettings.Linear);
@@ -72,12 +72,12 @@ public sealed class CommandLineParserTests
     [Fact]
     public void LinearIsExplicitOrDefault()
     {
-        ParsedInvocation implicitLinear = CommandLineParser.Parse(["setppi"], Cwd);
+        var implicitLinear = CommandLineParser.Parse(["setppi"], CWD);
         var implicitSettings = Assert.IsType<PpiSettings>(implicitLinear.Settings);
         Assert.True(implicitSettings.Linear);
         Assert.Null(implicitSettings.FixedPpi);
 
-        ParsedInvocation explicitLinear = CommandLineParser.Parse(["setppi", "--linear"], Cwd);
+        var explicitLinear = CommandLineParser.Parse(["setppi", "--linear"], CWD);
         var explicitSettings = Assert.IsType<PpiSettings>(explicitLinear.Settings);
         Assert.True(explicitSettings.Linear);
         Assert.Null(explicitSettings.FixedPpi);
@@ -94,9 +94,9 @@ public sealed class CommandLineParserTests
     [InlineData("999999999999999999999999")]
     public void InvalidValValueIsUsageError(string value)
     {
-        ParsedInvocation parsed = value.Length == 0
-            ? CommandLineParser.Parse(["setppi", "--val="], Cwd)
-            : CommandLineParser.Parse(["setppi", "--val", value], Cwd);
+        var parsed = value.Length == 0
+            ? CommandLineParser.Parse(["setppi", "--val="], CWD)
+            : CommandLineParser.Parse(["setppi", "--val", value], CWD);
         Assert.Equal(CliAction.Error, parsed.Action);
     }
 
@@ -108,7 +108,7 @@ public sealed class CommandLineParserTests
     [InlineData("setppi --val 300 --linear")]
     public void ConflictingValAndLinearCombinationsAreRejected(string commandLine)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(commandLine.Split(' '), Cwd);
+        var parsed = CommandLineParser.Parse(commandLine.Split(' '), CWD);
         Assert.Equal(CliAction.Error, parsed.Action);
     }
 
@@ -119,7 +119,7 @@ public sealed class CommandLineParserTests
     [InlineData("setppi --path=relative")]
     public void PathSupportsShortLongAndInlineForms(string commandLine)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(commandLine.Split(' '), Cwd);
+        var parsed = CommandLineParser.Parse(commandLine.Split(' '), CWD);
         var settings = Assert.IsType<PpiSettings>(parsed.Settings);
         Assert.Equal("relative", settings.Path);
     }
@@ -130,7 +130,7 @@ public sealed class CommandLineParserTests
     [InlineData("16384")]
     public void MemoryBudgetAcceptsBoundaries(string value)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(["convert", "--memory-budget", value], Cwd);
+        var parsed = CommandLineParser.Parse(["convert", "--memory-budget", value], CWD);
         var settings = Assert.IsType<ImageCommandSettings>(parsed.Settings);
         Assert.Equal(int.Parse(value), settings.MemoryBudgetMiB);
     }
@@ -144,9 +144,9 @@ public sealed class CommandLineParserTests
     [InlineData("")]
     public void InvalidMemoryBudgetIsUsageError(string value)
     {
-        ParsedInvocation parsed = value.Length == 0
-            ? CommandLineParser.Parse(["convert", "--memory-budget="], Cwd)
-            : CommandLineParser.Parse(["convert", "--memory-budget", value], Cwd);
+        var parsed = value.Length == 0
+            ? CommandLineParser.Parse(["convert", "--memory-budget="], CWD)
+            : CommandLineParser.Parse(["convert", "--memory-budget", value], CWD);
         Assert.Equal(CliAction.Error, parsed.Action);
     }
 
@@ -157,16 +157,16 @@ public sealed class CommandLineParserTests
     [InlineData("scan")]
     public void AllCommandsRejectConflictPolicyOption(string command)
     {
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "fail"], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict=rename"], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "overwrite"], Cwd).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "fail"], CWD).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict=rename"], CWD).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse([command, "--on-conflict", "overwrite"], CWD).Action);
     }
 
     [Fact]
     public void ScanDoesNotAcceptBatchOnlyOptions()
     {
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", "--memory-budget", "1024"], Cwd).Action);
-        var scan = Assert.IsType<CommonSettings>(CommandLineParser.Parse(["scan", "--include-hidden", "--verbose"], Cwd).Settings);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", "--memory-budget", "1024"], CWD).Action);
+        var scan = Assert.IsType<CommonSettings>(CommandLineParser.Parse(["scan", "--include-hidden", "--verbose"], CWD).Settings);
         Assert.True(scan.IncludeHidden);
         Assert.True(scan.Verbose);
     }
@@ -174,9 +174,9 @@ public sealed class CommandLineParserTests
     [Fact]
     public void BatchCommandsRejectPpiOnlyOptions()
     {
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["convert", "--val", "300"], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["webp", "--linear"], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["convert", "--overwrite"], Cwd).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["convert", "--val", "300"], CWD).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["webp", "--linear"], CWD).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["convert", "--overwrite"], CWD).Action);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class CommandLineParserTests
     {
         foreach (string command in new[] { "scan", "convert", "webp", "setppi" })
         {
-            ParsedInvocation parsed = CommandLineParser.Parse([command, "--verbose", "--quiet"], Cwd);
+            var parsed = CommandLineParser.Parse([command, "--verbose", "--quiet"], CWD);
             Assert.Equal(CliAction.Error, parsed.Action);
             Assert.Contains("--verbose", parsed.Error);
         }
@@ -205,7 +205,7 @@ public sealed class CommandLineParserTests
     [InlineData("convert --val 300")]
     public void UnknownOrMalformedInputIsUsageError(string commandLine)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(commandLine.Split(' '), Cwd);
+        var parsed = CommandLineParser.Parse(commandLine.Split(' '), CWD);
         Assert.Equal(CliAction.Error, parsed.Action);
         Assert.False(string.IsNullOrWhiteSpace(parsed.Error));
     }
@@ -215,7 +215,7 @@ public sealed class CommandLineParserTests
     {
         foreach (string option in new[] { "--path", "-p", "--memory-budget" })
         {
-            ParsedInvocation parsed = CommandLineParser.Parse(["convert", option], Cwd);
+            var parsed = CommandLineParser.Parse(["convert", option], CWD);
             Assert.Equal(CliAction.Error, parsed.Action);
         }
     }
@@ -227,7 +227,7 @@ public sealed class CommandLineParserTests
     [InlineData("setppi -h")]
     public void HelpFormsAreRecognized(string commandLine)
     {
-        ParsedInvocation parsed = CommandLineParser.Parse(commandLine.Split(' '), Cwd);
+        var parsed = CommandLineParser.Parse(commandLine.Split(' '), CWD);
         Assert.Equal(CliAction.Help, parsed.Action);
     }
 
@@ -236,13 +236,10 @@ public sealed class CommandLineParserTests
     [InlineData("-v")]
     public void VersionFormsAreRecognizedAtRootOnly(string option)
     {
-        Assert.Equal(CliAction.Version, CommandLineParser.Parse([option], Cwd).Action);
-        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", option], Cwd).Action);
+        Assert.Equal(CliAction.Version, CommandLineParser.Parse([option], CWD).Action);
+        Assert.Equal(CliAction.Error, CommandLineParser.Parse(["scan", option], CWD).Action);
     }
 
     [Fact]
-    public void NoArgumentsShowsRootHelp()
-    {
-        Assert.Equal(CliAction.Help, CommandLineParser.Parse([], Cwd).Action);
-    }
+    public void NoArgumentsShowsRootHelp() => Assert.Equal(CliAction.Help, CommandLineParser.Parse([], CWD).Action);
 }

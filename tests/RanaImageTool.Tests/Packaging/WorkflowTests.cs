@@ -35,7 +35,7 @@ public sealed class WorkflowTests
             Assert.Matches(@"^[0-9a-f]{40}$", sha);
             Assert.True(PinnedActions.TryGetValue(action, out string? expected), $"Unexpected action '{action}'.");
             Assert.Equal(expected, sha);
-            used.Add(action);
+            _ = used.Add(action);
         }
 
         Assert.Equal(PinnedActions.Keys.OrderBy(key => key, StringComparer.Ordinal), used.OrderBy(key => key, StringComparer.Ordinal));
@@ -176,13 +176,13 @@ public sealed class WorkflowTests
     [Trait("Category", "Packaging")]
     public void ScriptsExistHaveLfEndingsAndExecutableMode()
     {
-        var scripts = new[]
-        {
+        string[] scripts =
+        [
             "scripts/check-sixlabors-license.sh",
             "scripts/check-vulnerabilities.sh",
             "scripts/verify-release-tag.sh",
             "scripts/verify-nupkg.sh",
-        };
+        ];
         foreach (string script in scripts)
         {
             string path = Path.Combine(Root, script);
@@ -239,7 +239,7 @@ public sealed class WorkflowTests
         string marker = "  " + jobName + ":";
         int start = workflow.IndexOf(marker, StringComparison.Ordinal);
         Assert.True(start >= 0, $"Job '{jobName}' was not found.");
-        Match next = Regex.Match(workflow[(start + marker.Length)..], @"(?m)^  [a-zA-Z0-9_-]+:");
+        var next = Regex.Match(workflow[(start + marker.Length)..], @"(?m)^  [a-zA-Z0-9_-]+:");
         return next.Success
             ? workflow.Substring(start, marker.Length + next.Index)
             : workflow[start..];

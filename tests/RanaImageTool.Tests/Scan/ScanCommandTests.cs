@@ -11,17 +11,17 @@ public sealed class ScanCommandTests
     public async Task ScanCountsRecursivelyByExtensionOnlyIncludingUppercaseAndFakeContent()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("a.jpg", "not a jpeg");
-        temp.CreateTextFile("b.JPEG", "also not a jpeg");
-        temp.CreateTextFile("fake.jpg", new string('x', 64));
-        temp.CreateTextFile("sub/c.png", "not a png");
-        temp.CreateTextFile("sub/deeper/d.PNG", "not a png");
-        temp.CreateTextFile("e.webp", "not a webp");
-        temp.CreateTextFile("ignored.txt", "ignored");
-        temp.CreateTextFile("image.gif", "ignored");
+        _ = temp.CreateTextFile("a.jpg", "not a jpeg");
+        _ = temp.CreateTextFile("b.JPEG", "also not a jpeg");
+        _ = temp.CreateTextFile("fake.jpg", new string('x', 64));
+        _ = temp.CreateTextFile("sub/c.png", "not a png");
+        _ = temp.CreateTextFile("sub/deeper/d.PNG", "not a png");
+        _ = temp.CreateTextFile("e.webp", "not a webp");
+        _ = temp.CreateTextFile("ignored.txt", "ignored");
+        _ = temp.CreateTextFile("image.gif", "ignored");
         string before = Snapshot(temp.Root);
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
@@ -42,14 +42,14 @@ public sealed class ScanCommandTests
     public async Task HiddenEntriesAreSkippedByDefaultAndIncludedOnRequest()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("visible.jpg", "fake");
+        _ = temp.CreateTextFile("visible.jpg", "fake");
         string hiddenFile = temp.PathOf(".hidden.jpg");
         FsTestHelpers.CreateHiddenFile(hiddenFile, "fake");
         string hiddenDirectory = temp.PathOf(".hidden-dir");
         FsTestHelpers.CreateHiddenDirectory(hiddenDirectory);
         File.WriteAllText(Path.Combine(hiddenDirectory, "inside.png"), "fake");
 
-        CliResult defaultResult = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+        var defaultResult = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
         Assert.Equal(0, defaultResult.ExitCode);
         Assert.Equal((1, 0), ReadRow(defaultResult.StdOut, "JPEG"));
         Assert.Equal((0, 0), ReadRow(defaultResult.StdOut, "PNG"));
@@ -59,7 +59,7 @@ public sealed class ScanCommandTests
         Assert.Contains(hiddenFile, defaultResult.StdErr, StringComparison.Ordinal);
         Assert.Contains(hiddenDirectory, defaultResult.StdErr, StringComparison.Ordinal);
 
-        CliResult included = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--include-hidden"]);
+        var included = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--include-hidden"]);
         Assert.Equal(0, included.ExitCode);
         Assert.Equal((2, 0), ReadRow(included.StdOut, "JPEG"));
         Assert.Equal((1, 0), ReadRow(included.StdOut, "PNG"));
@@ -72,9 +72,9 @@ public sealed class ScanCommandTests
     public async Task NestedLinksAreSkippedAndNeverTraversed()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("real.jpg", "fake");
+        _ = temp.CreateTextFile("real.jpg", "fake");
         string external = Path.Combine(Path.GetDirectoryName(temp.Root)!, $"external-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(external);
+        _ = Directory.CreateDirectory(external);
         try
         {
             string outside = Path.Combine(external, "outside.jpg");
@@ -86,7 +86,7 @@ public sealed class ScanCommandTests
             bool createdFileLink = FsTestHelpers.TryCreateFileLink(temp.PathOf("linked.jpg"), temp.PathOf("real.jpg"));
             int expectedLinks = 2 + (createdFileLink ? 1 : 0);
 
-            CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+            var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal((1, 0), ReadRow(result.StdOut, "JPEG"));
@@ -101,7 +101,11 @@ public sealed class ScanCommandTests
         }
         finally
         {
-            try { Directory.Delete(external, recursive: true); } catch { }
+            try
+            {
+                Directory.Delete(external, recursive: true);
+            }
+            catch { }
         }
     }
 
@@ -110,11 +114,11 @@ public sealed class ScanCommandTests
     {
         using var temp = new TempDirectory();
         string actual = temp.CreateDirectory("actual");
-        temp.CreateTextFile("actual/inside.jpg", "fake");
+        _ = temp.CreateTextFile("actual/inside.jpg", "fake");
         string rootLink = temp.PathOf("root-link");
         FsTestHelpers.CreateDirectoryLink(rootLink, actual);
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", rootLink]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", rootLink]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal((1, 0), ReadRow(result.StdOut, "JPEG"));
@@ -126,10 +130,10 @@ public sealed class ScanCommandTests
     {
         using var temp = new TempDirectory();
         string path = temp.CreateTextFile("blocked.jpg", "secret");
-        FsTestHelpers.SetFileUnreadable(path, out Action restore);
+        FsTestHelpers.SetFileUnreadable(path, out var restore);
         try
         {
-            CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+            var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
             Assert.Equal(1, result.ExitCode);
             Assert.Equal((1, 1), ReadRow(result.StdOut, "JPEG"));
             Assert.Equal((1, 1), ReadRow(result.StdOut, "Total"));
@@ -137,7 +141,7 @@ public sealed class ScanCommandTests
             Assert.Contains(path, result.StdErr, StringComparison.Ordinal);
             Assert.Contains("unreadable file", result.StdErr, StringComparison.OrdinalIgnoreCase);
 
-            CliResult quiet = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
+            var quiet = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
             Assert.Equal(1, quiet.ExitCode);
             Assert.Equal((1, 1), ReadRow(quiet.StdOut, "JPEG"));
             Assert.Contains("[ERROR]", quiet.StdErr, StringComparison.Ordinal);
@@ -154,10 +158,10 @@ public sealed class ScanCommandTests
         using var temp = new TempDirectory();
         string directory = temp.CreateDirectory("blocked-dir");
         File.WriteAllText(Path.Combine(directory, "nested.jpg"), "fake");
-        FsTestHelpers.SetDirectoryUnreadable(directory, out Action restore);
+        FsTestHelpers.SetDirectoryUnreadable(directory, out var restore);
         try
         {
-            CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+            var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
             Assert.Equal(1, result.ExitCode);
             Assert.Equal((0, 0), ReadRow(result.StdOut, "JPEG"));
             Assert.Contains("Unreadable directories: 1", result.StdOut, StringComparison.Ordinal);
@@ -176,10 +180,10 @@ public sealed class ScanCommandTests
         using var temp = new TempDirectory();
         string directory = temp.CreateDirectory("blocked-root");
         File.WriteAllText(Path.Combine(directory, "nested.jpg"), "fake");
-        FsTestHelpers.SetDirectoryUnreadable(directory, out Action restore);
+        FsTestHelpers.SetDirectoryUnreadable(directory, out var restore);
         try
         {
-            CliResult result = await CliTestHost.RunAsync(["scan", "-p", directory]);
+            var result = await CliTestHost.RunAsync(["scan", "-p", directory]);
             Assert.Equal(1, result.ExitCode);
             Assert.DoesNotContain("Format", result.StdOut, StringComparison.Ordinal);
             Assert.DoesNotContain("Total", result.StdOut, StringComparison.Ordinal);
@@ -195,11 +199,11 @@ public sealed class ScanCommandTests
     public async Task LeftoverTransactionDirectoryMakesScanIncomplete()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("normal.jpg", "fake");
+        _ = temp.CreateTextFile("normal.jpg", "fake");
         string transaction = temp.CreateDirectory("nested/.rana-image-tool-txn-0123456789abcdef0123456789abcdef");
         File.WriteAllText(Path.Combine(transaction, "staged.jpg"), "fake");
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal((1, 0), ReadRow(result.StdOut, "JPEG"));
@@ -215,9 +219,9 @@ public sealed class ScanCommandTests
         string hidden = temp.PathOf(".hidden");
         FsTestHelpers.CreateHiddenDirectory(hidden);
         string transaction = Path.Combine(hidden, ".rana-image-tool-txn-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-        Directory.CreateDirectory(transaction);
+        _ = Directory.CreateDirectory(transaction);
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal((0, 0), ReadRow(result.StdOut, "JPEG"));
@@ -230,7 +234,7 @@ public sealed class ScanCommandTests
     {
         using var temp = new TempDirectory();
         string transaction = temp.CreateDirectory(".rana-image-tool-txn-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", transaction, "--verbose"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", transaction, "--verbose"]);
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
         Assert.Contains(transaction, result.StdErr, StringComparison.Ordinal);
@@ -244,7 +248,7 @@ public sealed class ScanCommandTests
         FsTestHelpers.CreateHiddenFile(hidden, "fake");
         File.WriteAllText(temp.PathOf("visible.jpg"), "fake");
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal((1, 0), ReadRow(result.StdOut, "JPEG"));
         Assert.Contains("Hidden files: 1", result.StdOut, StringComparison.Ordinal);
@@ -262,7 +266,7 @@ public sealed class ScanCommandTests
         string targetDirectory = temp.CreateDirectory("target-directory");
         FsTestHelpers.CreateDirectoryLink(link, targetDirectory);
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--verbose"]);
         Assert.Equal(0, result.ExitCode);
         Assert.Contains(hiddenFile, result.StdErr, StringComparison.Ordinal);
         Assert.Contains(link, result.StdErr, StringComparison.Ordinal);
@@ -272,7 +276,7 @@ public sealed class ScanCommandTests
 
     private static (int Count, int Unreadable) ReadRow(string stdout, string label)
     {
-        Match match = Regex.Match(stdout, $@"(?m)^{Regex.Escape(label)}\s+(\d+)\s+(\d+)\s*$");
+        var match = Regex.Match(stdout, $@"(?m)^{Regex.Escape(label)}\s+(\d+)\s+(\d+)\s*$");
         Assert.True(match.Success, $"Row '{label}' was not found in output:\n{stdout}");
         return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value));
     }

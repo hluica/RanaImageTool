@@ -54,7 +54,7 @@ internal static class StreamIo
     public static ushort ReadUInt16LE(ReadOnlySpan<byte> span) => BinaryPrimitives.ReadUInt16LittleEndian(span);
     public static uint ReadUInt32LE(ReadOnlySpan<byte> span) => BinaryPrimitives.ReadUInt32LittleEndian(span);
 
-   public static void WriteUInt32BE(Span<byte> span, uint value) => BinaryPrimitives.WriteUInt32BigEndian(span, value);
+    public static void WriteUInt32BE(Span<byte> span, uint value) => BinaryPrimitives.WriteUInt32BigEndian(span, value);
     public static void WriteUInt32LE(Span<byte> span, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(span, value);
 
     public static bool IsSofMarker(byte marker)
@@ -63,20 +63,14 @@ internal static class StreamIo
     public static bool IsSupportedSofMarker(byte marker) => marker is 0xC0 or 0xC1 or 0xC2;
 }
 
-internal sealed class BufferedReader
+internal sealed class BufferedReader(Stream stream)
 {
-    private readonly Stream _stream;
+    private readonly Stream _stream = stream;
     private readonly byte[] _buffer = new byte[65536];
     private int _offset;
     private int _count;
 
-    public BufferedReader(Stream stream)
-    {
-        _stream = stream;
-        Position = stream.Position;
-    }
-
-    public long Position { get; private set; }
+    public long Position { get; private set; } = stream.Position;
 
     private bool Fill()
     {
@@ -148,7 +142,7 @@ internal sealed class PngCrc32
 
     private static uint[] CreateTable()
     {
-        var table = new uint[256];
+        uint[] table = new uint[256];
         for (uint i = 0; i < 256; i++)
         {
             uint value = i;

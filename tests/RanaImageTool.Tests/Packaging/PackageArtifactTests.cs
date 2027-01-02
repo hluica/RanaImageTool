@@ -20,7 +20,7 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
     [Trait("Category", "Packaging")]
     public void PackageContainsRequiredFilesToolAssetsAndNoForbiddenRepositoryFiles()
     {
-        IReadOnlyList<string> names = PackagingTestSupport.ReadZipEntryNames(_package.PackagePath);
+        var names = PackagingTestSupport.ReadZipEntryNames(_package.PackagePath);
         var set = names.ToHashSet(StringComparer.Ordinal);
         foreach (string required in new[]
         {
@@ -44,8 +44,8 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
 
         foreach (string required in new[] { "LICENSE", "README.md", "THIRD-PARTY-NOTICES.md" })
         {
-            using ZipArchive archive = ZipFile.OpenRead(_package.PackagePath);
-            ZipArchiveEntry entry = archive.GetEntry(required)!;
+            using var archive = ZipFile.OpenRead(_package.PackagePath);
+            var entry = archive.GetEntry(required)!;
             Assert.True(entry.Length > 0, $"Package entry must not be empty: {required}");
         }
     }
@@ -57,8 +57,8 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
         string head = await PackagingTestSupport.GitHeadAsync(Root);
         Assert.Matches(@"^[0-9a-f]{40}$", head);
         string nuspec = PackagingTestSupport.ReadZipText(_package.PackagePath, "RanaImageTool.nuspec");
-        XDocument document = XDocument.Parse(nuspec);
-        XElement metadata = document.Root!.Elements().Single(element => element.Name.LocalName == "metadata");
+        var document = XDocument.Parse(nuspec);
+        var metadata = document.Root!.Elements().Single(element => element.Name.LocalName == "metadata");
         Assert.Equal("RanaImageTool", ChildValue(metadata, "id"));
         Assert.Equal("5.2.0", ChildValue(metadata, "version"));
         Assert.Equal("hluica", ChildValue(metadata, "authors"));
@@ -68,11 +68,11 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
         Assert.Equal("https://github.com/hluica/RanaImageTool", ChildValue(metadata, "projectUrl"));
         Assert.Equal("README.md", ChildValue(metadata, "readme"));
 
-        XElement license = metadata.Elements().Single(element => element.Name.LocalName == "license");
+        var license = metadata.Elements().Single(element => element.Name.LocalName == "license");
         Assert.Equal("MIT", license.Value.Trim());
         Assert.Equal("expression", license.Attribute("type")?.Value);
 
-        XElement repository = metadata.Elements().Single(element => element.Name.LocalName == "repository");
+        var repository = metadata.Elements().Single(element => element.Name.LocalName == "repository");
         Assert.Equal("git", repository.Attribute("type")?.Value);
         Assert.Equal("https://github.com/hluica/RanaImageTool.git", repository.Attribute("url")?.Value);
         Assert.Equal(head, repository.Attribute("commit")?.Value);
@@ -83,18 +83,18 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
     public void DepsJsonContainsExactTargetDependencyVersions()
     {
         string depsText = PackagingTestSupport.ReadZipText(_package.PackagePath, "tools/net10.0/any/RanaImageTool.deps.json");
-        using JsonDocument deps = JsonDocument.Parse(depsText);
+        using var deps = JsonDocument.Parse(depsText);
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (string section in new[] { "targets", "libraries" })
         {
-            if (!deps.RootElement.TryGetProperty(section, out JsonElement values))
+            if (!deps.RootElement.TryGetProperty(section, out var values))
                 continue;
-            foreach (JsonProperty target in values.EnumerateObject())
+            foreach (var target in values.EnumerateObject())
             {
-                foreach (JsonProperty library in target.Value.EnumerateObject())
+                foreach (var library in target.Value.EnumerateObject())
                 {
                     if (library.Name.Contains('/', StringComparison.Ordinal))
-                        keys.Add(library.Name);
+                        _ = keys.Add(library.Name);
                 }
             }
         }
@@ -126,15 +126,15 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
 
         string script = Path.Combine(Root, "scripts", "verify-nupkg.sh");
         string head = await PackagingTestSupport.GitHeadAsync(Root);
-        ProcessResult accepted = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", head);
+        var accepted = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", head);
         Assert.True(accepted.ExitCode == 0, $"verify-nupkg.sh should accept the packed artifact.\n{accepted.StdOut}\n{accepted.StdErr}");
         Assert.Contains("verified: id=RanaImageTool version=5.2.0", accepted.StdOut, StringComparison.Ordinal);
 
-        ProcessResult wrongVersion = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.0.2", head);
+        var wrongVersion = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.0.2", head);
         Assert.NotEqual(0, wrongVersion.ExitCode);
         Assert.Contains("version", wrongVersion.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        ProcessResult wrongCommit = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", new string('0', 40));
+        var wrongCommit = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", new string('0', 40));
         Assert.NotEqual(0, wrongCommit.ExitCode);
         Assert.Contains("commit", wrongCommit.StdErr, StringComparison.OrdinalIgnoreCase);
     }
@@ -152,22 +152,22 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
 
         string missingReadme = Path.Combine(temp.Root, "missing-readme.nupkg");
         File.Copy(_package.PackagePath, missingReadme);
-        using (ZipArchive archive = ZipFile.Open(missingReadme, ZipArchiveMode.Update))
+        using (var archive = ZipFile.Open(missingReadme, ZipArchiveMode.Update))
             archive.GetEntry("README.md")!.Delete();
-        ProcessResult missingResult = await PackagingTestSupport.BashAsync(Root, script, missingReadme, "5.2.0", head);
+        var missingResult = await PackagingTestSupport.BashAsync(Root, script, missingReadme, "5.2.0", head);
         Assert.NotEqual(0, missingResult.ExitCode);
         Assert.Contains("README.md", missingResult.StdErr, StringComparison.Ordinal);
 
         string leakedLicense = Path.Combine(temp.Root, "leaked-license.nupkg");
         File.Copy(_package.PackagePath, leakedLicense);
-        using (ZipArchive archive = ZipFile.Open(leakedLicense, ZipArchiveMode.Update))
+        using (var archive = ZipFile.Open(leakedLicense, ZipArchiveMode.Update))
         {
-            ZipArchiveEntry entry = archive.CreateEntry("sixlabors.lic");
+            var entry = archive.CreateEntry("sixlabors.lic");
             using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             writer.Write("secret-key-must-not-ship");
         }
 
-        ProcessResult leakedResult = await PackagingTestSupport.BashAsync(Root, script, leakedLicense, "5.2.0", head);
+        var leakedResult = await PackagingTestSupport.BashAsync(Root, script, leakedLicense, "5.2.0", head);
         Assert.NotEqual(0, leakedResult.ExitCode);
         Assert.Contains("sixlabors.lic", leakedResult.StdErr, StringComparison.OrdinalIgnoreCase);
     }
@@ -177,7 +177,7 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
     public void DotnetToolSettingsIdentifiesTheToolCommand()
     {
         string settings = PackagingTestSupport.ReadZipText(_package.PackagePath, "tools/net10.0/any/DotnetToolSettings.xml");
-        XDocument document = XDocument.Parse(settings);
+        var document = XDocument.Parse(settings);
         Assert.Equal("DotNetCliTool", document.Root?.Name.LocalName);
         Assert.Contains(document.Descendants(), element =>
             element.Name.LocalName == "Command"
