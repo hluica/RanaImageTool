@@ -60,7 +60,7 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
         var document = XDocument.Parse(nuspec);
         var metadata = document.Root!.Elements().Single(element => element.Name.LocalName == "metadata");
         Assert.Equal("RanaImageTool", ChildValue(metadata, "id"));
-        Assert.Equal("5.2.0", ChildValue(metadata, "version"));
+        Assert.Equal("5.2.1", ChildValue(metadata, "version"));
         Assert.Equal("hluica", ChildValue(metadata, "authors"));
         Assert.Equal(
             "A .NET CLI for batch image scanning, JPEG/WebP to PNG conversion, and PPI metadata editing.",
@@ -126,15 +126,15 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
 
         string script = Path.Combine(Root, "scripts", "verify-nupkg.sh");
         string head = await PackagingTestSupport.GitHeadAsync(Root);
-        var accepted = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", head);
+        var accepted = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.1", head);
         Assert.True(accepted.ExitCode == 0, $"verify-nupkg.sh should accept the packed artifact.\n{accepted.StdOut}\n{accepted.StdErr}");
-        Assert.Contains("verified: id=RanaImageTool version=5.2.0", accepted.StdOut, StringComparison.Ordinal);
+        Assert.Contains("verified: id=RanaImageTool version=5.2.1", accepted.StdOut, StringComparison.Ordinal);
 
         var wrongVersion = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.0.2", head);
         Assert.NotEqual(0, wrongVersion.ExitCode);
         Assert.Contains("version", wrongVersion.StdErr, StringComparison.OrdinalIgnoreCase);
 
-        var wrongCommit = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.0", new string('0', 40));
+        var wrongCommit = await PackagingTestSupport.BashAsync(Root, script, _package.PackagePath, "5.2.1", new string('0', 40));
         Assert.NotEqual(0, wrongCommit.ExitCode);
         Assert.Contains("commit", wrongCommit.StdErr, StringComparison.OrdinalIgnoreCase);
     }
@@ -154,7 +154,7 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
         File.Copy(_package.PackagePath, missingReadme);
         using (var archive = ZipFile.Open(missingReadme, ZipArchiveMode.Update))
             archive.GetEntry("README.md")!.Delete();
-        var missingResult = await PackagingTestSupport.BashAsync(Root, script, missingReadme, "5.2.0", head);
+        var missingResult = await PackagingTestSupport.BashAsync(Root, script, missingReadme, "5.2.1", head);
         Assert.NotEqual(0, missingResult.ExitCode);
         Assert.Contains("README.md", missingResult.StdErr, StringComparison.Ordinal);
 
@@ -167,7 +167,7 @@ public sealed class PackageArtifactTests(PackedPackageFixture package) : IClassF
             writer.Write("secret-key-must-not-ship");
         }
 
-        var leakedResult = await PackagingTestSupport.BashAsync(Root, script, leakedLicense, "5.2.0", head);
+        var leakedResult = await PackagingTestSupport.BashAsync(Root, script, leakedLicense, "5.2.1", head);
         Assert.NotEqual(0, leakedResult.ExitCode);
         Assert.Contains("sixlabors.lic", leakedResult.StdErr, StringComparison.OrdinalIgnoreCase);
     }
