@@ -122,6 +122,6 @@ public static class RanaImageApplication
         string? version = typeof(RanaImageApplication).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion;
-        return string.IsNullOrWhiteSpace(version) ? "5.2.0" : version;
+        return string.IsNullOrWhiteSpace(version) ? "5.2.1" : version;
     }
 }

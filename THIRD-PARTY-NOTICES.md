@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-RanaImageTool 5.2.0 includes or depends on the following third-party packages. Versions below are the resolved versions recorded by the locked restore and by `dotnet list package --include-transitive`. Links point to the package license and project sources.
+RanaImageTool 5.2.1 includes or depends on the following third-party packages. Versions below are the resolved versions recorded by the locked restore and by `dotnet list package --include-transitive`. Links point to the package license and project sources.
 
 ## Main project (RanaImageTool)
 

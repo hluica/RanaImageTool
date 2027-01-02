@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/hluica/RanaImageTool)](https://github.com/hluica/RanaImageTool/releases/latest)
 
-RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录、在 JPEG/WebP 与 PNG 之间转换，以及编辑 JPEG/PNG 的 PPI 元数据。5.2.0 只接受标准静态图片，并对输出冲突、事务回滚、分辨率来源和内存预算提供明确契约。
+RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录、在 JPEG/WebP 与 PNG 之间转换，以及编辑 JPEG/PNG 的 PPI 元数据。5.2.1 只接受标准静态图片，并对输出冲突、事务回滚、分辨率来源和内存预算提供明确契约。
 
 > [!IMPORTANT]
 > Windows 与 Linux 是发布门禁平台；macOS 不在必需 CI 检查中。发布包只通过 GitHub Release 提供，不发布到 NuGet.org。
@@ -28,16 +28,16 @@ RanaImageTool 是一个 .NET 10 命令行全局工具，用于批量扫描目录
 
 ### 从 GitHub Release 安装
 
-1. 从 [GitHub Releases](https://github.com/hluica/RanaImageTool/releases) 下载 `RanaImageTool.5.2.0.nupkg` 与 `RanaImageTool.5.2.0.nupkg.sha256`。
-2. 在下载目录校验 SHA-256：`sha256sum -c RanaImageTool.5.2.0.nupkg.sha256`（Linux）或 `shasum -a 256 -c RanaImageTool.5.2.0.nupkg.sha256`（macOS/兼容环境）。
+1. 从 [GitHub Releases](https://github.com/hluica/RanaImageTool/releases) 下载 `RanaImageTool.5.2.1.nupkg` 与 `RanaImageTool.5.2.1.nupkg.sha256`。
+2. 在下载目录校验 SHA-256：`sha256sum -c RanaImageTool.5.2.1.nupkg.sha256`（Linux）或 `shasum -a 256 -c RanaImageTool.5.2.1.nupkg.sha256`（macOS/兼容环境）。
 3. 安装并检查版本：
 
 ```bash
-dotnet tool install --global RanaImageTool --add-source <下载目录> --version 5.2.0
+dotnet tool install --global RanaImageTool --add-source <下载目录> --version 5.2.1
 RanaImageTool --version
 ```
 
-有 Git 提交信息的构建应输出 `5.2.0+<40 位小写提交哈希>`。
+有 Git 提交信息的构建应输出 `5.2.1+<40 位小写提交哈希>`。
 
 ### 从源码构建
 
@@ -46,7 +46,7 @@ dotnet restore RanaImageTool.slnx --locked-mode
 dotnet format RanaImageTool.slnx --no-restore --verify-no-changes
 dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
 dotnet pack RanaImageTool.csproj -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true
-dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.2.0
+dotnet tool install --global RanaImageTool --add-source ./nupkg --version 5.2.1
 ```
 
 本地生成的 `nupkg/` 不参与发布；发布包由 CI 从干净 checkout 构建。
@@ -420,7 +420,7 @@ dotnet test tests/RanaImageTool.Tests/RanaImageTool.Tests.csproj -c Release --no
 # 许可、漏洞与包校验
 bash scripts/check-sixlabors-license.sh sixlabors.lic
 bash scripts/check-vulnerabilities.sh
-bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.0.nupkg 5.2.0
+bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.1.nupkg 5.2.1
 ```
 
 测试运行时生成全部图片夹具，不依赖仓库中的二进制夹具、真实用户目录或固定本机路径。
@@ -436,11 +436,11 @@ bash scripts/verify-nupkg.sh nupkg/RanaImageTool.5.2.0.nupkg 5.2.0
 
 ### 发布流程
 
-`v5.2.0` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
+`v5.2.1` 必须是指向正确提交、与 `RanaImageTool.csproj` 的 `<Version>` 一致的带签名 annotated tag。标签必须使用已在 GitHub 账号登记的 SSH 签名密钥签名（`git tag -s`）；私钥不得入库，仓库不保存公钥或许可签名者文件。发布工作流通过 GitHub API 读取该 tag object 的 `verification`，要求 `verified == true` 且 `reason == valid`，由 GitHub 验证签名；验证不使用 GPG 导入。发布只由 `push` 标签 `v*` 触发（无 `workflow_dispatch`）：
 
 1. Windows/Linux 测试（Linux 测试作业包含代码格式校验）和 Linux 性能作业通过。
 2. `Package and verify` 校验 tag 类型/版本、标签签名、`sixlabors.lic` 到期时间，锁定还原并打包；校验 nupkg 元数据、内容、依赖版本与提交哈希，生成并验证 `.sha256`。
-3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.2.0.nupkg` 和 `RanaImageTool.5.2.0.nupkg.sha256`；不向 NuGet.org 推送。
+3. `Create GitHub Release` 上传且仅上传 `RanaImageTool.5.2.1.nupkg` 和 `RanaImageTool.5.2.1.nupkg.sha256`；不向 NuGet.org 推送。
 4. 发布后从 GitHub Release 下载资产，在 Windows 和 Linux 执行安装与冒烟检查，使用 ImageMagick 与 Pillow 核实 JFIF 中和、EXIF=300 的 JPEG 和 pHYs=11811 的 PNG 的 PPI 读取结果。
 
 任一检查失败必须阻止 GitHub Release 创建；修复后只能在正确提交上重新打 tag，不得手工上传未校验的包。
@@ -460,6 +460,7 @@ bash scripts/check-vulnerabilities.sh
 
 | 版本 | 发布日期 | 主要变更 |
 | --- | --- | --- |
+| 5.2.1 | 2027-01-02 | 引入根目录 `.editorconfig` 与 `EnforceCodeStyleInBuild`，按规则执行 `dotnet format` 并修正代码风格诊断（无功能或行为变更）；CI 与 Release 的 Linux 测试作业在构建前执行 `dotnet format --no-restore --verify-no-changes`，格式不符合规则时失败。 |
 | 5.2.0 | 2027-01-01 | 在全部稳定日志之上叠加仅交互终端可见的阶段进度条（扫描 spinner、检查/暂存/提交计数，失败也计数）；支持 `scan` 遍历与可读性检查进度；`--verbose` 改为实时 `start`/`failed`/`ok` 诊断且不显示动态进度；重定向、`NO_COLOR`、`TERM=dumb`、`--quiet` 不显示进度。 |
 | 5.1.0 | 2027-01-01 | 所有命令移除 `--on-conflict`、`rename`/`overwrite` 冲突策略及相关目标备份事务分支；既有目标、批内同名和源-目标交叉固定失败零写入，保留提交前复检与同扩展名 `setppi` 原地更新。 |
 | 5.0.1 | 2027-01-01 | CLI 通过 Spectre.Console 标准通路在交互终端下为标签与帮助标题着色（标准 16 色，逐流判断 TTY，遵守 `NO_COLOR`/`TERM=dumb`，重定向保持纯文本）；`--verbose` 整行灰色且不带标签，失败项与冲突明细统一使用 `[ERROR]`，已提交成果物路径带绿色下划线与 `file://` 超链接；`setppi` 移除 `--on-conflict`，匹配扩展名始终原地更新，错配目标冲突按 `fail` 整批零写入。 |
