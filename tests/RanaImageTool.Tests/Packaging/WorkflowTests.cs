@@ -69,6 +69,33 @@ public sealed class WorkflowTests
 
     [Fact]
     [Trait("Category", "Packaging")]
+    public void CiAndReleaseWorkflowsVerifyFormattingOnLinuxBeforeBuild()
+    {
+        string expectedStep =
+            "      - name: Verify formatting\n" +
+            "        if: runner.os == 'Linux'\n" +
+            "        run: dotnet format RanaImageTool.slnx --no-restore --verify-no-changes --verbosity diagnostic\n";
+
+        foreach (string path in new[] { ".github/workflows/ci.yml", ".github/workflows/release.yml" })
+        {
+            string workflow = Read(path);
+            Assert.Equal(1, CountOccurrences(workflow, "name: Verify formatting"));
+            Assert.Contains(expectedStep, workflow, StringComparison.Ordinal);
+
+            string testJob = JobSection(workflow, "test");
+            int restore = testJob.IndexOf("dotnet restore RanaImageTool.slnx --locked-mode", StringComparison.Ordinal);
+            int format = testJob.IndexOf(expectedStep, StringComparison.Ordinal);
+            int build = testJob.IndexOf("dotnet build RanaImageTool.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true -p:TreatWarningsAsErrors=true", StringComparison.Ordinal);
+            Assert.True(restore >= 0 && format > restore && build > format, $"Formatting check must run after restore and before build in {path}.");
+        }
+
+        string readme = Read("README.md");
+        Assert.Contains("dotnet format RanaImageTool.slnx --no-restore --verify-no-changes", readme, StringComparison.Ordinal);
+        Assert.Contains("校验代码格式", readme, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Category", "Packaging")]
     public void ReleaseWorkflowIsTagOnlyWithSshSignatureAndNoNugetPublishing()
     {
         string release = Read(".github/workflows/release.yml");
