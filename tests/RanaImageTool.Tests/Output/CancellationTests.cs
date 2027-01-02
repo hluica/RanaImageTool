@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.Text;
 
-using RanaImageTool;
 using RanaImageTool.Tests.TestHelpers;
 
 namespace RanaImageTool.Tests.Output;

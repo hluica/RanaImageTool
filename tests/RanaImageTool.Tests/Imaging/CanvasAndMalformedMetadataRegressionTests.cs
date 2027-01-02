@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using RanaImageTool.Imaging;
-using RanaImageTool.Models;
 using RanaImageTool.Services;
 using RanaImageTool.Tests.TestHelpers;
 
@@ -174,7 +173,7 @@ public sealed class CanvasAndMalformedMetadataRegressionTests
 
     private sealed class RecordingObserver : IOperationObserver
     {
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
         private readonly List<string> _checkpoints = [];
 
         public string[] Checkpoints

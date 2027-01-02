@@ -36,7 +36,9 @@ internal static class WebpCodec
             throw new ImageValidationException("WebP RIFF length does not match file length.");
 
         long pos = 12;
-        (int Width, int Height)? canvas = null;
+        bool hasCanvas = false;
+        int canvasWidth = 0;
+        int canvasHeight = 0;
         (int Width, int Height)? image = null;
         int imageChunkCount = 0;
         while (pos < fileLength)
@@ -58,7 +60,9 @@ internal static class WebpCodec
                 int height = 1 + (data[7] | (data[8] << 8) | (data[9] << 16));
                 if (width <= 0 || height <= 0)
                     throw new ImageValidationException("WebP dimensions are invalid.");
-                canvas = (width, height);
+                canvasWidth = width;
+                canvasHeight = height;
+                hasCanvas = true;
             }
             else if (fourcc is "VP8 " or "VP8L")
             {
@@ -74,7 +78,7 @@ internal static class WebpCodec
             throw new ImageValidationException("WebP RIFF has trailing data.");
         if (imageChunkCount != 1 || image is null)
             throw new ImageValidationException("WebP image chunk was not found.");
-        if (canvas is not null && canvas.Value != image.Value)
+        if (hasCanvas && (canvasWidth != image.Value.Width || canvasHeight != image.Value.Height))
             throw new ImageValidationException("WebP canvas dimensions do not match the image chunk dimensions.");
         await Task.CompletedTask.ConfigureAwait(false);
         return image.Value;
@@ -97,7 +101,9 @@ internal static class WebpCodec
             throw new ImageValidationException("WebP RIFF length does not match file length.");
 
         var inspection = new WebpInspection { FileLength = fileLength };
-        (int Width, int Height)? canvas = null;
+        bool hasCanvas = false;
+        int canvasWidth = 0;
+        int canvasHeight = 0;
         long pos = 12;
         while (pos < fileLength)
         {
@@ -119,7 +125,9 @@ internal static class WebpCodec
                 int height = 1 + (data[7] | (data[8] << 8) | (data[9] << 16));
                 if (width <= 0 || height <= 0)
                     throw new ImageValidationException("WebP dimensions are invalid.");
-                canvas = (width, height);
+                canvasWidth = width;
+                canvasHeight = height;
+                hasCanvas = true;
             }
             else if (fourcc is "VP8 " or "VP8L")
             {
@@ -164,7 +172,7 @@ internal static class WebpCodec
             ? throw new ImageValidationException("WebP must contain exactly one static image chunk.")
             : inspection.Width <= 0 || inspection.Height <= 0
             ? throw new ImageValidationException("WebP dimensions are invalid.")
-            : canvas is not null && (canvas.Value.Width != inspection.Width || canvas.Value.Height != inspection.Height)
+            : hasCanvas && (canvasWidth != inspection.Width || canvasHeight != inspection.Height)
             ? throw new ImageValidationException("WebP canvas dimensions do not match the image chunk dimensions.")
             : inspection;
     }

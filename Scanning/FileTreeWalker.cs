@@ -1,7 +1,5 @@
 using System.Security;
 
-using RanaImageTool.Models;
-
 namespace RanaImageTool.Scanning;
 
 /// <summary>

@@ -1,9 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-using RanaImageTool;
 using RanaImageTool.Services;
-
-using Xunit;
 
 namespace RanaImageTool.Tests.TestHelpers;
 

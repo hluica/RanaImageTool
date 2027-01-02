@@ -11,7 +11,7 @@ namespace RanaImageTool.Tests.Output;
 
 internal sealed class CheckpointObserver(Action<string, string?>? onCheckpoint = null) : IOperationObserver
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly List<string> _seen = [];
     private readonly Action<string, string?>? _onCheckpoint = onCheckpoint;
 

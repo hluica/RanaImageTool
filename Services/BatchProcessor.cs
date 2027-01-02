@@ -780,7 +780,7 @@ public sealed class BatchProcessor(
     /// <summary>Tracks verbose item events so realtime diagnostics are not duplicated by the final report.</summary>
     private sealed class VerboseReporter(IAppConsole console)
     {
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
         private readonly HashSet<string> _started = new(StringComparer.Ordinal);
         private readonly HashSet<string> _committed = new(StringComparer.Ordinal);
         private readonly HashSet<BatchFailure> _failed = [];

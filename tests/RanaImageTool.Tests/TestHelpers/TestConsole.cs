@@ -8,7 +8,7 @@ public sealed record TestConsoleEvent(string Stream, string Text);
 
 public sealed class TestConsole(bool isTerminal = false) : IAppConsole
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly StringBuilder _stdout = new();
     private readonly StringBuilder _stderr = new();
     private readonly List<TestConsoleEvent> _events = [];

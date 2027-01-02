@@ -9,7 +9,7 @@ public sealed class MemoryBudgetExceededException(long requestedBytes, long capa
 
 public sealed class MemoryBudget(long capacityBytes)
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private long _usedBytes;
     private long _peakBytes;
     private TaskCompletionSource _waiters = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -34,8 +34,7 @@ public sealed class MemoryBudget(long capacityBytes)
 
     public async ValueTask<Lease> AcquireAsync(long bytes, CancellationToken cancellationToken)
     {
-        if (bytes < 0)
-            throw new ArgumentOutOfRangeException(nameof(bytes));
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         if (bytes > CapacityBytes)
             throw new MemoryBudgetExceededException(bytes, CapacityBytes);
 
