@@ -52,18 +52,9 @@ public sealed class BatchSummary
     public long MemoryBudgetBytes { get; set; }
 
     public int ExitCode
-    {
-        get
-        {
-            if (Cancelled)
-                return 130;
-            if (EnvironmentFailure)
-                return 1;
-            if (CommittedCount > 0 && Failures.Count > 0)
-                return 1;
-            return 0;
-        }
-    }
+        => Cancelled
+            ? 130
+            : EnvironmentFailure ? 1 : CommittedCount > 0 && Failures.Count > 0 ? 1 : 0;
 }
 
 public sealed class ScanSummary

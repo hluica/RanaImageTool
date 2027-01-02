@@ -35,15 +35,13 @@ public sealed class ImageProcessor : IImageProcessor
                 read += n;
             }
 
-            ImageFormatKind format;
-            if (read >= 2 && head[0] == 0xFF && head[1] == 0xD8)
-                format = ImageFormatKind.Jpeg;
-            else if (read >= 8 && head.AsSpan(0, 8).SequenceEqual(PngSignature))
-                format = ImageFormatKind.Png;
-            else if (read >= 12 && head.AsSpan(0, 4).SequenceEqual("RIFF"u8) && head.AsSpan(8, 4).SequenceEqual("WEBP"u8))
-                format = ImageFormatKind.WebP;
-            else
-                throw new ImageValidationException("Input content is not a supported JPEG, PNG, or WebP image.");
+            var format = read >= 2 && head[0] == 0xFF && head[1] == 0xD8
+                ? ImageFormatKind.Jpeg
+                : read >= 8 && head.AsSpan(0, 8).SequenceEqual(PngSignature)
+                ? ImageFormatKind.Png
+                : read >= 12 && head.AsSpan(0, 4).SequenceEqual("RIFF"u8) && head.AsSpan(8, 4).SequenceEqual("WEBP"u8)
+                ? ImageFormatKind.WebP
+                : throw new ImageValidationException("Input content is not a supported JPEG, PNG, or WebP image.");
 
             stream.Position = 0;
             (int width, int height) = format switch
@@ -90,32 +88,32 @@ public sealed class ImageProcessor : IImageProcessor
         switch (header.Format)
         {
             case ImageFormatKind.Jpeg:
-            {
-                JpegInspection inspection = JpegCodec.Inspect(input, cancellationToken);
-                inspectedWidth = inspection.Width;
-                inspectedHeight = inspection.Height;
-                orientation = inspection.Orientation;
-                effectivePpi = inspection.EffectivePpi;
-                break;
-            }
+                {
+                    var inspection = JpegCodec.Inspect(input, cancellationToken);
+                    inspectedWidth = inspection.Width;
+                    inspectedHeight = inspection.Height;
+                    orientation = inspection.Orientation;
+                    effectivePpi = inspection.EffectivePpi;
+                    break;
+                }
             case ImageFormatKind.Png:
-            {
-                PngInspection inspection = PngCodec.Inspect(input, cancellationToken);
-                inspectedWidth = inspection.Width;
-                inspectedHeight = inspection.Height;
-                orientation = inspection.Orientation;
-                effectivePpi = inspection.EffectivePpi;
-                break;
-            }
+                {
+                    var inspection = PngCodec.Inspect(input, cancellationToken);
+                    inspectedWidth = inspection.Width;
+                    inspectedHeight = inspection.Height;
+                    orientation = inspection.Orientation;
+                    effectivePpi = inspection.EffectivePpi;
+                    break;
+                }
             case ImageFormatKind.WebP:
-            {
-                WebpInspection inspection = WebpCodec.Inspect(input, cancellationToken);
-                inspectedWidth = inspection.Width;
-                inspectedHeight = inspection.Height;
-                orientation = inspection.Orientation;
-                effectivePpi = inspection.EffectivePpi;
-                break;
-            }
+                {
+                    var inspection = WebpCodec.Inspect(input, cancellationToken);
+                    inspectedWidth = inspection.Width;
+                    inspectedHeight = inspection.Height;
+                    orientation = inspection.Orientation;
+                    effectivePpi = inspection.EffectivePpi;
+                    break;
+                }
             default:
                 throw new ImageValidationException("Unsupported image format.");
         }
@@ -180,13 +178,13 @@ public sealed class ImageProcessor : IImageProcessor
                 loaded.Mutate(x => x.AutoOrient());
             }
 
-            ExifProfile? exif = loaded.Metadata.ExifProfile;
+            var exif = loaded.Metadata.ExifProfile;
             if (exif is not null)
             {
-                exif.RemoveValue(ExifTag.Orientation);
-                exif.RemoveValue(ExifTag.XResolution);
-                exif.RemoveValue(ExifTag.YResolution);
-                exif.RemoveValue(ExifTag.ResolutionUnit);
+                _ = exif.RemoveValue(ExifTag.Orientation);
+                _ = exif.RemoveValue(ExifTag.XResolution);
+                _ = exif.RemoveValue(ExifTag.YResolution);
+                _ = exif.RemoveValue(ExifTag.ResolutionUnit);
                 if (exif.Values.Count == 0)
                     loaded.Metadata.ExifProfile = null;
             }
@@ -240,36 +238,36 @@ public sealed class ImageProcessor : IImageProcessor
         switch (expectedFormat)
         {
             case ImageFormatKind.Jpeg:
-            {
-                JpegInspection inspection = JpegCodec.Inspect(input, cancellationToken);
-                if (!inspection.HasExif || !inspection.ExifParsed || inspection.ExifPpi is null || !inspection.ExifHasAllResolutionTags)
-                    throw new ImageValidationException("JPEG output does not contain a valid EXIF resolution.");
-                if (inspection.HasJfif && !inspection.AllJfifNeutralized)
-                    throw new ImageValidationException("JPEG output still carries an absolute JFIF density.");
-                width = inspection.Width;
-                height = inspection.Height;
-                break;
-            }
+                {
+                    var inspection = JpegCodec.Inspect(input, cancellationToken);
+                    if (!inspection.HasExif || !inspection.ExifParsed || inspection.ExifPpi is null || !inspection.ExifHasAllResolutionTags)
+                        throw new ImageValidationException("JPEG output does not contain a valid EXIF resolution.");
+                    if (inspection.HasJfif && !inspection.AllJfifNeutralized)
+                        throw new ImageValidationException("JPEG output still carries an absolute JFIF density.");
+                    width = inspection.Width;
+                    height = inspection.Height;
+                    break;
+                }
             case ImageFormatKind.Png:
-            {
-                PngInspection inspection = PngCodec.Inspect(input, cancellationToken);
-                if (inspection.PhysCount != 1 || !inspection.HasValidPhys)
-                    throw new ImageValidationException("PNG output must contain exactly one valid pHYs chunk.");
-                if (inspection.AnyExifMalformed)
-                    throw new ImageValidationException("PNG output eXIf metadata is malformed.");
-                if (inspection.AnyExifResolutionTags)
-                    throw new ImageValidationException("PNG output still contains an eXIf resolution source.");
-                width = inspection.Width;
-                height = inspection.Height;
-                break;
-            }
+                {
+                    var inspection = PngCodec.Inspect(input, cancellationToken);
+                    if (inspection.PhysCount != 1 || !inspection.HasValidPhys)
+                        throw new ImageValidationException("PNG output must contain exactly one valid pHYs chunk.");
+                    if (inspection.AnyExifMalformed)
+                        throw new ImageValidationException("PNG output eXIf metadata is malformed.");
+                    if (inspection.AnyExifResolutionTags)
+                        throw new ImageValidationException("PNG output still contains an eXIf resolution source.");
+                    width = inspection.Width;
+                    height = inspection.Height;
+                    break;
+                }
             case ImageFormatKind.WebP:
-            {
-                WebpInspection inspection = WebpCodec.Inspect(input, cancellationToken);
-                width = inspection.Width;
-                height = inspection.Height;
-                break;
-            }
+                {
+                    var inspection = WebpCodec.Inspect(input, cancellationToken);
+                    width = inspection.Width;
+                    height = inspection.Height;
+                    break;
+                }
             default:
                 throw new ImageValidationException("Unsupported output format.");
         }
@@ -297,9 +295,7 @@ public sealed class ImageProcessor : IImageProcessor
                 ImageFormatKind.Png => sourceExtension.Equals(".png", StringComparison.OrdinalIgnoreCase),
                 _ => false,
             };
-            if (matches)
-                return sourceExtension;
-            return actualFormat == ImageFormatKind.Jpeg ? ".jpg" : ".png";
+            return matches ? sourceExtension : actualFormat == ImageFormatKind.Jpeg ? ".jpg" : ".png";
         }
         return ".png";
     }
@@ -320,7 +316,7 @@ public sealed class ImageProcessor : IImageProcessor
         input.Position = 0;
         try
         {
-            using Image decoded = await Image.LoadAsync(input, cancellationToken).ConfigureAwait(false);
+            using var decoded = await Image.LoadAsync(input, cancellationToken).ConfigureAwait(false);
             if (decoded.Frames.Count != 1)
                 throw new ImageValidationException("Animated or multi-frame images are not supported.");
             if (decoded.Width != expectedWidth || decoded.Height != expectedHeight)

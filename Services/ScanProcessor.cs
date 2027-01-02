@@ -79,13 +79,13 @@ public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console, I
 
         try
         {
-            await _progress.RunStageAsync(
+            _ = await _progress.RunStageAsync(
                 showProgress,
                 "Checking files",
                 traversal.Files.Count,
                 async handle =>
                 {
-                    foreach (TraversedFile file in traversal.Files.OrderBy(f => f.FullPath, StringComparer.Ordinal))
+                    foreach (var file in traversal.Files.OrderBy(f => f.FullPath, StringComparer.Ordinal))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         try
@@ -116,17 +116,29 @@ public sealed class ScanProcessor(IFileTreeWalker walker, IAppConsole console, I
                                 || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
                             {
                                 summary.JpegCount++;
-                                if (!readable) { summary.JpegUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                                if (!readable)
+                                {
+                                    summary.JpegUnreadable++;
+                                    summary.UnreadableFiles.Add(file.FullPath);
+                                }
                             }
                             else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
                             {
                                 summary.PngCount++;
-                                if (!readable) { summary.PngUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                                if (!readable)
+                                {
+                                    summary.PngUnreadable++;
+                                    summary.UnreadableFiles.Add(file.FullPath);
+                                }
                             }
                             else if (extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
                             {
                                 summary.WebPCount++;
-                                if (!readable) { summary.WebPUnreadable++; summary.UnreadableFiles.Add(file.FullPath); }
+                                if (!readable)
+                                {
+                                    summary.WebPUnreadable++;
+                                    summary.UnreadableFiles.Add(file.FullPath);
+                                }
                             }
                         }
                         finally

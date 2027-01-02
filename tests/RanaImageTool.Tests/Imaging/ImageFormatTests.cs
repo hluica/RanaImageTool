@@ -24,26 +24,26 @@ public sealed class ImageFormatTests
         await File.WriteAllBytesAsync(webpPath, await ImageFixtureFactory.CreateWebpAsync(32, 24, (x, _) => new Rgba32(40, 120, 210, x < 16 ? (byte)255 : (byte)80)));
         await File.WriteAllBytesAsync(pngPath, await ImageFixtureFactory.CreatePngAsync(32, 24));
 
-        CliResult convert = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
+        var convert = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
         Assert.Equal(0, convert.ExitCode);
         Assert.True(File.Exists(temp.PathOf("photo.png")));
         Assert.False(File.Exists(jpegPath));
         Assert.True(File.Exists(webpPath));
         Assert.True(File.Exists(pngPath));
 
-        CliResult webp = await CliTestHost.RunAsync(["webp", "-p", temp.Root]);
+        var webp = await CliTestHost.RunAsync(["webp", "-p", temp.Root]);
         Assert.Equal(0, webp.ExitCode);
         Assert.True(File.Exists(temp.PathOf("picture.png")));
         Assert.False(File.Exists(webpPath));
 
-        CliResult ppi = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var ppi = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
         Assert.Equal(0, ppi.ExitCode);
         Assert.True(File.Exists(pngPath));
         Assert.Empty(Directory.EnumerateDirectories(temp.Root, ".rana-image-tool-txn-*", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(temp.Root, "*.tmp_*", SearchOption.AllDirectories));
 
-        ImageTestInspector.PngInfo png = ImageTestInspector.InspectPng(await File.ReadAllBytesAsync(temp.PathOf("photo.png")));
-        Assert.Single(png.Phys);
+        var png = ImageTestInspector.InspectPng(await File.ReadAllBytesAsync(temp.PathOf("photo.png")));
+        _ = Assert.Single(png.Phys);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), png.Phys[0].X);
     }
 
@@ -56,7 +56,7 @@ public sealed class ImageFormatTests
         string path = temp.PathOf("trailing.jpg");
         await File.WriteAllBytesAsync(path, trailing);
 
-        CliResult result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.StdErr, StringComparison.Ordinal);
@@ -80,7 +80,7 @@ public sealed class ImageFormatTests
         await File.WriteAllBytesAsync(truncatedPath, truncated);
         await File.WriteAllBytesAsync(badPath, badLength);
 
-        CliResult result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.StdErr, StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public sealed class ImageFormatTests
             ["bad-crc.png"] = ImageFixtureFactory.MutatePngChunk(png, "IHDR", data => data, fixCrc: false),
             ["bad-exif-crc.png"] = ImageFixtureFactory.MutatePngChunk(png, "eXIf", data => data, fixCrc: false),
             ["bad-iend-crc.png"] = ImageFixtureFactory.MutatePngChunk(png, "IEND", data => data, fixCrc: false),
-            ["apng.png"] = ImageFixtureFactory.InsertPngChunkAfterIhdr(png, "acTL", new byte[] { 0, 0, 0, 2, 0, 0, 0, 0 }),
+            ["apng.png"] = ImageFixtureFactory.InsertPngChunkAfterIhdr(png, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]),
         };
         cases["missing-idat.png"] = ImageFixtureFactory.RebuildPng(
             ImageTestInspector.InspectPng(png).Chunks.Where(chunk => chunk.Type != "IDAT").Select(chunk => (chunk.Type, chunk.Data)));
@@ -121,7 +121,7 @@ public sealed class ImageFormatTests
         foreach (var entry in cases)
             await File.WriteAllBytesAsync(temp.PathOf(entry.Key), entry.Value);
 
-        CliResult result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.True(result.ExitCode == 0, $"Unexpected exit {result.ExitCode}\nSTDOUT:\n{result.StdOut}\nSTDERR:\n{result.StdErr}");
         Assert.Contains("[WARNING]", result.StdErr, StringComparison.Ordinal);
@@ -137,7 +137,7 @@ public sealed class ImageFormatTests
     {
         using var temp = new TempDirectory();
         byte[] jpeg = await ImageFixtureFactory.CreateJpegAsync(64, 64);
-        ImageTestInspector.JpegInfo info = ImageTestInspector.InspectJpeg(jpeg);
+        var info = ImageTestInspector.InspectJpeg(jpeg);
         byte[] corrupt = (byte[])jpeg.Clone();
         // Keep SOI/SOF/SOS/EOI and all segment/RIFF lengths structurally valid, but corrupt
         // the SOS component count. A full decoder must reject these scan parameters.
@@ -145,7 +145,7 @@ public sealed class ImageFormatTests
         string path = temp.PathOf("corrupt.jpg");
         await File.WriteAllBytesAsync(path, corrupt);
 
-        CliResult result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(corrupt, await File.ReadAllBytesAsync(path));
@@ -161,7 +161,7 @@ public sealed class ImageFormatTests
     {
         using var temp = new TempDirectory();
         byte[] jpeg = await ImageFixtureFactory.CreateJpegAsync(32, 32);
-        ImageTestInspector.JpegInfo info = ImageTestInspector.InspectJpeg(jpeg);
+        var info = ImageTestInspector.InspectJpeg(jpeg);
         int sosLength = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(info.SosOffset + 2, 2));
         int entropyStart = info.SosOffset + 2 + sosLength;
         byte[] corrupt = (byte[])jpeg.Clone();
@@ -173,7 +173,7 @@ public sealed class ImageFormatTests
         string path = temp.PathOf("entropy.jpg");
         await File.WriteAllBytesAsync(path, corrupt);
 
-        CliResult result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(corrupt, await File.ReadAllBytesAsync(path));
@@ -197,7 +197,7 @@ public sealed class ImageFormatTests
         foreach (var entry in cases)
             await File.WriteAllBytesAsync(temp.PathOf(entry.Key), entry.Value);
 
-        CliResult result = await CliTestHost.RunAsync(["webp", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["webp", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("[WARNING]", result.StdErr, StringComparison.Ordinal);
@@ -229,23 +229,23 @@ public sealed class ImageFormatTests
         string path = temp.PathOf("photo.jpeg");
         await File.WriteAllBytesAsync(path, jpeg);
 
-        CliResult result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.True(File.Exists(path));
         Assert.False(File.Exists(temp.PathOf("photo.jpg")));
         byte[] output = await File.ReadAllBytesAsync(path);
-        ImageTestInspector.JpegInfo before = ImageTestInspector.InspectJpeg(jpeg);
-        ImageTestInspector.JpegInfo after = ImageTestInspector.InspectJpeg(output);
+        var before = ImageTestInspector.InspectJpeg(jpeg);
+        var after = ImageTestInspector.InspectJpeg(output);
         Assert.Equal(jpeg.AsSpan(before.SosOffset).ToArray(), output.AsSpan(after.SosOffset).ToArray());
-        Assert.Single(after.ExifTiffs);
-        ImageTestInspector.TiffInfo info = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
-        Assert.Equal((ushort)6, info.GetShort(ImageTestInspector.TagOrientation)!.Value);
-        Assert.Equal((300u, 1u), info.GetRational(ImageTestInspector.TagXResolution));
-        Assert.Equal((300u, 1u), info.GetRational(ImageTestInspector.TagYResolution));
-        Assert.Equal((ushort)2, info.GetShort(ImageTestInspector.TagResolutionUnit)!.Value);
-        Assert.Equal("Metadata Author", info.GetAscii(ImageTestInspector.TagArtist));
-        Assert.Equal("Keep me", info.GetAscii(ImageTestInspector.TagImageDescription));
+        _ = Assert.Single(after.ExifTiffs);
+        var info = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
+        Assert.Equal((ushort)6, info.GetShort(ImageTestInspector.TAG_ORIENTATION)!.Value);
+        Assert.Equal((300u, 1u), info.GetRational(ImageTestInspector.TAG_X_RESOLUTION));
+        Assert.Equal((300u, 1u), info.GetRational(ImageTestInspector.TAG_Y_RESOLUTION));
+        Assert.Equal((ushort)2, info.GetShort(ImageTestInspector.TAG_RESOLUTION_UNIT)!.Value);
+        Assert.Equal("Metadata Author", info.GetAscii(ImageTestInspector.TAG_ARTIST));
+        Assert.Equal("Keep me", info.GetAscii(ImageTestInspector.TAG_IMAGE_DESCRIPTION));
         Assert.Contains(after.Segments, segment => segment.Marker == 0xFE && System.Text.Encoding.UTF8.GetString(segment.Payload) == "A JPEG comment");
         Assert.Contains(after.Segments, segment => segment.Marker == 0xE2 && segment.Payload.AsSpan().SequenceEqual(app2Payload));
         AssertNoTransactionResidue(temp.Root);
@@ -272,25 +272,25 @@ public sealed class ImageFormatTests
         png = ImageFixtureFactory.InsertPngChunkAfterIhdr(png, "tEXt", textChunk);
         string path = temp.PathOf("image.png");
         await File.WriteAllBytesAsync(path, png);
-        ImageTestInspector.PngInfo before = ImageTestInspector.InspectPng(png);
+        var before = ImageTestInspector.InspectPng(png);
 
-        CliResult result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
+        var result = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "300"]);
 
         Assert.Equal(0, result.ExitCode);
         byte[] output = await File.ReadAllBytesAsync(path);
-        ImageTestInspector.PngInfo after = ImageTestInspector.InspectPng(output);
+        var after = ImageTestInspector.InspectPng(output);
         Assert.Equal(before.Idat, after.Idat);
-        Assert.Single(after.Phys);
+        _ = Assert.Single(after.Phys);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), after.Phys[0].X);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), after.Phys[0].Y);
         Assert.Equal(1, after.Phys[0].Unit);
-        Assert.Single(after.ExifTiffs);
-        ImageTestInspector.TiffInfo info = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
-        Assert.Equal((ushort)3, info.GetShort(ImageTestInspector.TagOrientation)!.Value);
-        Assert.Equal("PNG Author", info.GetAscii(ImageTestInspector.TagArtist));
-        Assert.False(info.Has(ImageTestInspector.TagXResolution));
-        Assert.False(info.Has(ImageTestInspector.TagYResolution));
-        Assert.False(info.Has(ImageTestInspector.TagResolutionUnit));
+        _ = Assert.Single(after.ExifTiffs);
+        var info = ImageTestInspector.ParseTiff(after.ExifTiffs[0]);
+        Assert.Equal((ushort)3, info.GetShort(ImageTestInspector.TAG_ORIENTATION)!.Value);
+        Assert.Equal("PNG Author", info.GetAscii(ImageTestInspector.TAG_ARTIST));
+        Assert.False(info.Has(ImageTestInspector.TAG_X_RESOLUTION));
+        Assert.False(info.Has(ImageTestInspector.TAG_Y_RESOLUTION));
+        Assert.False(info.Has(ImageTestInspector.TAG_RESOLUTION_UNIT));
         Assert.Contains(after.Texts, text => text.Key == "Comment" && text.Value == "Keep this text");
         AssertNoTransactionResidue(temp.Root);
     }
@@ -306,7 +306,7 @@ public sealed class ImageFormatTests
         string pngWithJpeg = temp.PathOf("b.png");
         await File.WriteAllBytesAsync(pngWithJpeg, await ImageFixtureFactory.CreateJpegAsync(8, 16));
 
-        CliResult corrected = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "144"]);
+        var corrected = await CliTestHost.RunAsync(["setppi", "-p", temp.Root, "--val", "144"]);
         Assert.Equal(0, corrected.ExitCode);
         Assert.True(File.Exists(temp.PathOf("a.png")));
         Assert.True(File.Exists(temp.PathOf("b.jpg")));
@@ -315,14 +315,14 @@ public sealed class ImageFormatTests
 
         string webpBytesPath = mismatch.PathOf("fake.jpg");
         await File.WriteAllBytesAsync(webpBytesPath, await ImageFixtureFactory.CreateWebpAsync(8, 8));
-        CliResult wrong = await CliTestHost.RunAsync(["setppi", "-p", mismatch.Root, "--val", "144"]);
+        var wrong = await CliTestHost.RunAsync(["setppi", "-p", mismatch.Root, "--val", "144"]);
         Assert.Equal(0, wrong.ExitCode);
         Assert.Contains("[WARNING]", wrong.StdErr, StringComparison.Ordinal);
         Assert.True(File.Exists(webpBytesPath));
         Assert.False(File.Exists(mismatch.PathOf("fake.png")));
 
         await File.WriteAllBytesAsync(rejected.PathOf("only.webp"), await ImageFixtureFactory.CreateWebpAsync(8, 8));
-        CliResult noCandidate = await CliTestHost.RunAsync(["setppi", "-p", rejected.Root, "--val", "144"]);
+        var noCandidate = await CliTestHost.RunAsync(["setppi", "-p", rejected.Root, "--val", "144"]);
         Assert.Equal(0, noCandidate.ExitCode);
         Assert.Contains("[WARNING]", noCandidate.StdErr, StringComparison.Ordinal);
         Assert.True(File.Exists(rejected.PathOf("only.webp")));
@@ -343,23 +343,23 @@ public sealed class ImageFormatTests
         jpeg = ImageFixtureFactory.AddJpegComment(jpeg, "Preserve this comment");
         await File.WriteAllBytesAsync(temp.PathOf("source.jpg"), jpeg);
 
-        CliResult result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["convert", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         byte[] output = await File.ReadAllBytesAsync(temp.PathOf("source.png"));
-        ImageTestInspector.PngInfo png = ImageTestInspector.InspectPng(output);
-        Assert.Single(png.Phys);
+        var png = ImageTestInspector.InspectPng(output);
+        _ = Assert.Single(png.Phys);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), png.Phys[0].X);
         Assert.Equal(ImageFixtureFactory.PpmForPpi(300), png.Phys[0].Y);
         Assert.Equal(1, png.Phys[0].Unit);
         if (png.ExifTiffs.Count > 0)
         {
-            ImageTestInspector.TiffInfo exif = ImageTestInspector.ParseTiff(png.ExifTiffs[0]);
-            Assert.False(exif.Has(ImageTestInspector.TagXResolution));
-            Assert.False(exif.Has(ImageTestInspector.TagYResolution));
-            Assert.False(exif.Has(ImageTestInspector.TagResolutionUnit));
-            Assert.False(exif.Has(ImageTestInspector.TagOrientation));
-            Assert.Equal("Conversion Author", exif.GetAscii(ImageTestInspector.TagArtist));
+            var exif = ImageTestInspector.ParseTiff(png.ExifTiffs[0]);
+            Assert.False(exif.Has(ImageTestInspector.TAG_X_RESOLUTION));
+            Assert.False(exif.Has(ImageTestInspector.TAG_Y_RESOLUTION));
+            Assert.False(exif.Has(ImageTestInspector.TAG_RESOLUTION_UNIT));
+            Assert.False(exif.Has(ImageTestInspector.TAG_ORIENTATION));
+            Assert.Equal("Conversion Author", exif.GetAscii(ImageTestInspector.TAG_ARTIST));
         }
         Assert.Contains(png.Texts, text => text.Value.Contains("Preserve this comment", StringComparison.Ordinal));
     }
@@ -372,18 +372,18 @@ public sealed class ImageFormatTests
         string path = temp.PathOf("short.png");
         await File.WriteAllBytesAsync(path, png);
         var processor = new ImageProcessor();
-        ImageHeader header = await processor.ReadHeaderAsync(path, CancellationToken.None);
+        var header = await processor.ReadHeaderAsync(path, CancellationToken.None);
         Assert.Equal(ImageFormatKind.Png, header.Format);
 
         using (var stream = new ShortReadStream(png, 2))
         {
-            ValidatedImage validated = await processor.ValidateInputAsync(stream, header, CommandKind.SetPpi, CancellationToken.None);
+            var validated = await processor.ValidateInputAsync(stream, header, CommandKind.SetPpi, CancellationToken.None);
             Assert.Equal(24, validated.Header.Width);
             Assert.Equal(16, validated.Header.Height);
         }
 
-        using (var truncated = new ShortReadStream(png[..^8], 3))
-            await Assert.ThrowsAnyAsync<Exception>(() => processor.ValidateInputAsync(truncated, header, CommandKind.SetPpi, CancellationToken.None));
+        using var truncated = new ShortReadStream(png[..^8], 3);
+        _ = await Assert.ThrowsAnyAsync<Exception>(() => processor.ValidateInputAsync(truncated, header, CommandKind.SetPpi, CancellationToken.None));
     }
 
     private static void AssertNoTransactionResidue(string root)

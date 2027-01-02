@@ -66,10 +66,10 @@ internal static class PngCodec
         var inspection = new PngInspection { FileLength = fileLength };
         bool firstChunk = true;
         bool sawIhdr = false;
-        bool sawIend = false;
         bool sawIdat = false;
         byte[] transfer = new byte[65536];
 
+        bool sawIend;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -155,7 +155,7 @@ internal static class PngCodec
                 if (unit == 1 && x == y && x > 0)
                 {
                     double rawPpi = x * 0.0254;
-                    if (rawPpi > 0 && rawPpi <= 65535)
+                    if (rawPpi is > 0 and <= 65535)
                     {
                         inspection.HasValidPhys = true;
                         // A target of 1 PPI is stored as 39 pixels/metre, whose exact
@@ -172,7 +172,7 @@ internal static class PngCodec
                 {
                     try
                     {
-                        TiffDocument document = TiffDocument.Parse(collected);
+                        var document = TiffDocument.Parse(collected);
                         if (!inspection.AnyExifParsed)
                         {
                             inspection.Orientation = document.Orientation;
@@ -196,20 +196,20 @@ internal static class PngCodec
             }
         }
 
-        if (!sawIhdr)
-            throw new ImageValidationException("PNG IHDR chunk was not found.");
-        if (!sawIdat)
-            throw new ImageValidationException("PNG IDAT chunk was not found.");
-        if (!sawIend)
-            throw new ImageValidationException("PNG IEND chunk was not found.");
-        return inspection;
+        return !sawIhdr
+            ? throw new ImageValidationException("PNG IHDR chunk was not found.")
+            : !sawIdat
+            ? throw new ImageValidationException("PNG IDAT chunk was not found.")
+            : !sawIend
+            ? throw new ImageValidationException("PNG IEND chunk was not found.")
+            : inspection;
     }
 
     private static bool IsValidChunkType(ReadOnlySpan<byte> type)
     {
         foreach (byte b in type)
         {
-            if (!((b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')))
+            if (b is not ((>= (byte)'A' and <= (byte)'Z') or (>= (byte)'a' and <= (byte)'z')))
                 return false;
         }
         return true;

@@ -70,33 +70,35 @@ internal static class ImageFixtureFactory
     {
         var entries = new List<(ushort Tag, ushort Type, uint Count, byte[]? Data, byte[]? Inline)>();
         if (spec.Orientation is ushort orientation)
-            entries.Add((ImageTestInspector.TagOrientation, 3, 1, null, ShortInline(orientation)));
+            entries.Add((ImageTestInspector.TAG_ORIENTATION, 3, 1, null, ShortInline(orientation)));
         if (spec.XResolutionNumerator is uint xNumerator)
-            entries.Add((ImageTestInspector.TagXResolution, 5, 1, RationalData(xNumerator, spec.XResolutionDenominator), null));
+            entries.Add((ImageTestInspector.TAG_X_RESOLUTION, 5, 1, RationalData(xNumerator, spec.XResolutionDenominator), null));
         if (spec.YResolutionNumerator is uint yNumerator)
-            entries.Add((ImageTestInspector.TagYResolution, 5, 1, RationalData(yNumerator, spec.YResolutionDenominator), null));
+            entries.Add((ImageTestInspector.TAG_Y_RESOLUTION, 5, 1, RationalData(yNumerator, spec.YResolutionDenominator), null));
         if (spec.ResolutionUnit is ushort unit)
-            entries.Add((ImageTestInspector.TagResolutionUnit, 3, 1, null, ShortInline(unit)));
+            entries.Add((ImageTestInspector.TAG_RESOLUTION_UNIT, 3, 1, null, ShortInline(unit)));
         if (spec.Artist is not null)
         {
             byte[] ascii = Encoding.ASCII.GetBytes(spec.Artist + "\0");
-            entries.Add((ImageTestInspector.TagArtist, 2, (uint)ascii.Length, ascii, null));
+            entries.Add((ImageTestInspector.TAG_ARTIST, 2, (uint)ascii.Length, ascii, null));
         }
         if (spec.ImageDescription is not null)
         {
             byte[] ascii = Encoding.ASCII.GetBytes(spec.ImageDescription + "\0");
-            entries.Add((ImageTestInspector.TagImageDescription, 2, (uint)ascii.Length, ascii, null));
+            entries.Add((ImageTestInspector.TAG_IMAGE_DESCRIPTION, 2, (uint)ascii.Length, ascii, null));
         }
 
         entries.Sort((left, right) => left.Tag.CompareTo(right.Tag));
-        int ifdSize = 2 + entries.Count * 12 + 4;
+        int ifdSize = 2 + (entries.Count * 12) + 4;
         int dataOffset = 8 + ifdSize;
         using var data = new MemoryStream();
         var offsets = new Dictionary<ushort, int>();
         foreach (var entry in entries)
         {
-            if (entry.Data is null) continue;
-            if (data.Length % 2 != 0) data.WriteByte(0);
+            if (entry.Data is null)
+                continue;
+            if (data.Length % 2 != 0)
+                data.WriteByte(0);
             offsets[entry.Tag] = dataOffset + (int)data.Length;
             data.Write(entry.Data);
         }
@@ -129,14 +131,14 @@ internal static class ImageFixtureFactory
 
     private static byte[] ShortInline(ushort value)
     {
-        var bytes = new byte[2];
+        byte[] bytes = new byte[2];
         BinaryPrimitives.WriteUInt16LittleEndian(bytes, value);
         return bytes;
     }
 
     private static byte[] RationalData(uint numerator, uint denominator)
     {
-        var bytes = new byte[8];
+        byte[] bytes = new byte[8];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0, 4), numerator);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), denominator);
         return bytes;
@@ -159,10 +161,14 @@ internal static class ImageFixtureFactory
     public static byte[] WithJpegExif(byte[] jpeg, byte[] tiff)
     {
         byte[] payload = new byte[6 + tiff.Length];
-        payload[0] = (byte)'E'; payload[1] = (byte)'x'; payload[2] = (byte)'i'; payload[3] = (byte)'f';
+        payload[0] = (byte)'E';
+        payload[1] = (byte)'x';
+        payload[2] = (byte)'i';
+        payload[3] = (byte)'f';
         Array.Copy(tiff, 0, payload, 6, tiff.Length);
         byte[] segment = new byte[4 + payload.Length];
-        segment[0] = 0xFF; segment[1] = 0xE1;
+        segment[0] = 0xFF;
+        segment[1] = 0xE1;
         BinaryPrimitives.WriteUInt16BigEndian(segment.AsSpan(2, 2), (ushort)(payload.Length + 2));
         Array.Copy(payload, 0, segment, 4, payload.Length);
         return InsertJpegSegment(jpeg, segment);
@@ -172,7 +178,8 @@ internal static class ImageFixtureFactory
     {
         byte[] payload = Encoding.UTF8.GetBytes(comment);
         byte[] segment = new byte[4 + payload.Length];
-        segment[0] = 0xFF; segment[1] = 0xFE;
+        segment[0] = 0xFF;
+        segment[1] = 0xFE;
         BinaryPrimitives.WriteUInt16BigEndian(segment.AsSpan(2, 2), (ushort)(payload.Length + 2));
         Array.Copy(payload, 0, segment, 4, payload.Length);
         return InsertJpegSegment(jpeg, segment);
@@ -181,7 +188,8 @@ internal static class ImageFixtureFactory
     public static byte[] AddJpegApp2(byte[] jpeg, byte[] payload)
     {
         byte[] segment = new byte[4 + payload.Length];
-        segment[0] = 0xFF; segment[1] = 0xE2;
+        segment[0] = 0xFF;
+        segment[1] = 0xE2;
         BinaryPrimitives.WriteUInt16BigEndian(segment.AsSpan(2, 2), (ushort)(payload.Length + 2));
         Array.Copy(payload, 0, segment, 4, payload.Length);
         return InsertJpegSegment(jpeg, segment);
@@ -193,7 +201,8 @@ internal static class ImageFixtureFactory
         if (jpeg.Length >= 6 && jpeg[2] == 0xFF && jpeg[3] == 0xE0)
         {
             int app0Length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(4, 2));
-            if (4 + app0Length <= jpeg.Length) insertAt = 4 + app0Length;
+            if (4 + app0Length <= jpeg.Length)
+                insertAt = 4 + app0Length;
         }
         byte[] result = new byte[jpeg.Length + segment.Length];
         Array.Copy(jpeg, 0, result, 0, insertAt);
@@ -207,10 +216,16 @@ internal static class ImageFixtureFactory
         int i = 2;
         while (i + 4 <= jpeg.Length)
         {
-            if (jpeg[i] != 0xFF) break;
+            if (jpeg[i] != 0xFF)
+                break;
             byte marker = jpeg[i + 1];
-            if (marker == 0xDA) break;
-            if (marker == 0xD8 || marker is >= 0xD0 and <= 0xD7) { i += 2; continue; }
+            if (marker == 0xDA)
+                break;
+            if (marker is 0xD8 or (>= 0xD0 and <= 0xD7))
+            {
+                i += 2;
+                continue;
+            }
             int length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(i + 2, 2));
             int payloadAt = i + 4;
             if (marker == 0xE0 && length >= 16 && jpeg.AsSpan(payloadAt, 5).SequenceEqual("JFIF\0"u8))
@@ -230,7 +245,7 @@ internal static class ImageFixtureFactory
     {
         byte[] chunk = new byte[12 + data.Length];
         BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(0, 4), (uint)data.Length);
-        Encoding.ASCII.GetBytes(type, chunk.AsSpan(4, 4));
+        _ = Encoding.ASCII.GetBytes(type, chunk.AsSpan(4, 4));
         Array.Copy(data, 0, chunk, 8, data.Length);
         uint crc = ImageTestInspector.Crc32(chunk.AsSpan(4, 4 + data.Length));
         BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(8 + data.Length, 4), crc);
@@ -242,11 +257,12 @@ internal static class ImageFixtureFactory
         byte[]? exifTiff = null,
         (uint X, uint Y, byte Unit)? phys = null)
     {
-        ImageTestInspector.PngInfo info = ImageTestInspector.InspectPng(png);
+        var info = ImageTestInspector.InspectPng(png);
         var chunks = new List<(string Type, byte[] Data)>();
-        foreach (ImageTestInspector.PngChunk chunk in info.Chunks)
+        foreach (var chunk in info.Chunks)
         {
-            if (chunk.Type == "pHYs" || chunk.Type == "eXIf") continue;
+            if (chunk.Type is "pHYs" or "eXIf")
+                continue;
             chunks.Add((chunk.Type, chunk.Data));
         }
         int insertAt = 1; // after IHDR
@@ -274,7 +290,7 @@ internal static class ImageFixtureFactory
 
     public static byte[] InsertPngChunkAfterIhdr(byte[] png, string type, byte[] data)
     {
-        ImageTestInspector.PngInfo info = ImageTestInspector.InspectPng(png);
+        var info = ImageTestInspector.InspectPng(png);
         var chunks = info.Chunks.Select(chunk => (chunk.Type, chunk.Data)).ToList();
         chunks.Insert(1, (type, data));
         return RebuildPng(chunks);
@@ -282,16 +298,16 @@ internal static class ImageFixtureFactory
 
     public static byte[] RemovePngChunk(byte[] png, string type)
     {
-        ImageTestInspector.PngInfo info = ImageTestInspector.InspectPng(png);
+        var info = ImageTestInspector.InspectPng(png);
         return RebuildPng(info.Chunks.Where(chunk => chunk.Type != type).Select(chunk => (chunk.Type, chunk.Data)));
     }
 
     public static byte[] MutatePngChunk(byte[] png, string type, Func<byte[], byte[]> mutation, bool fixCrc)
     {
-        ImageTestInspector.PngInfo info = ImageTestInspector.InspectPng(png);
+        var info = ImageTestInspector.InspectPng(png);
         var chunks = new List<(string Type, byte[] Data)>();
         bool mutated = false;
-        foreach (ImageTestInspector.PngChunk chunk in info.Chunks)
+        foreach (var chunk in info.Chunks)
         {
             if (!mutated && chunk.Type == type)
             {
@@ -303,9 +319,11 @@ internal static class ImageFixtureFactory
                 chunks.Add((chunk.Type, chunk.Data));
             }
         }
-        if (!mutated) throw new InvalidOperationException($"PNG chunk {type} not found.");
+        if (!mutated)
+            throw new InvalidOperationException($"PNG chunk {type} not found.");
         byte[] rebuilt = RebuildPng(chunks);
-        if (fixCrc) return rebuilt;
+        if (fixCrc)
+            return rebuilt;
         // Corrupt the CRC of the first mutated chunk.
         int position = 8;
         while (position + 12 <= rebuilt.Length)
@@ -326,7 +344,7 @@ internal static class ImageFixtureFactory
 
     public static byte[] CreateAnimatedWebpContainer(byte[] staticWebp)
     {
-        ImageTestInspector.WebpInfo info = ImageTestInspector.InspectWebp(staticWebp);
+        var info = ImageTestInspector.InspectWebp(staticWebp);
         var chunks = info.Chunks.ToList();
         chunks.Add(("ANIM", new byte[] { 0, 0, 0, 0, 100, 0 }));
         return BuildWebp(chunks);
@@ -334,7 +352,7 @@ internal static class ImageFixtureFactory
 
     public static byte[] AddWebpExif(byte[] webp, byte[] tiff, int width, int height)
     {
-        ImageTestInspector.WebpInfo info = ImageTestInspector.InspectWebp(webp);
+        var info = ImageTestInspector.InspectWebp(webp);
         var chunks = info.Chunks.Where(chunk => chunk.FourCc is not "VP8X" and not "EXIF").ToList();
         int flags = 0x08 | (chunks.Any(chunk => chunk.FourCc == "ALPH") ? 0x10 : 0);
         byte[] vp8x = new byte[10];
@@ -349,14 +367,15 @@ internal static class ImageFixtureFactory
     public static byte[] BuildWebp(IEnumerable<(string FourCc, byte[] Data)> chunks)
     {
         using var body = new MemoryStream();
-        foreach (var chunk in chunks)
+        foreach (var (FourCc, Data) in chunks)
         {
-            body.Write(Encoding.ASCII.GetBytes(chunk.FourCc));
+            body.Write(Encoding.ASCII.GetBytes(FourCc));
             byte[] size = new byte[4];
-            BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)chunk.Data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)Data.Length);
             body.Write(size);
-            body.Write(chunk.Data);
-            if ((chunk.Data.Length & 1) != 0) body.WriteByte(0);
+            body.Write(Data);
+            if ((Data.Length & 1) != 0)
+                body.WriteByte(0);
         }
         byte[] payload = body.ToArray();
         using var output = new MemoryStream();
@@ -387,17 +406,11 @@ internal static class ImageFixtureFactory
     }
 }
 
-internal sealed class ShortReadStream : Stream
+internal sealed class ShortReadStream(byte[] data, int maxRead) : Stream
 {
-    private readonly byte[] _data;
+    private readonly byte[] _data = data;
     private int _position;
-    private readonly int _maxRead;
-
-    public ShortReadStream(byte[] data, int maxRead)
-    {
-        _data = data;
-        _maxRead = maxRead;
-    }
+    private readonly int _maxRead = maxRead;
 
     public override bool CanRead => true;
     public override bool CanSeek => true;
@@ -408,7 +421,8 @@ internal sealed class ShortReadStream : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         int allowed = Math.Min(Math.Min(count, _maxRead), _data.Length - _position);
-        if (allowed <= 0) return 0;
+        if (allowed <= 0)
+            return 0;
         Array.Copy(_data, _position, buffer, offset, allowed);
         _position += allowed;
         return allowed;
@@ -418,7 +432,8 @@ internal sealed class ShortReadStream : Stream
     {
         cancellationToken.ThrowIfCancellationRequested();
         int allowed = Math.Min(Math.Min(buffer.Length, _maxRead), _data.Length - _position);
-        if (allowed <= 0) return ValueTask.FromResult(0);
+        if (allowed <= 0)
+            return ValueTask.FromResult(0);
         _data.AsSpan(_position, allowed).CopyTo(buffer.Span);
         _position += allowed;
         return ValueTask.FromResult(allowed);
@@ -434,7 +449,8 @@ internal sealed class ShortReadStream : Stream
             SeekOrigin.End => _data.Length + offset,
             _ => throw new ArgumentOutOfRangeException(nameof(origin)),
         };
-        if (next < 0 || next > _data.Length) throw new IOException("Seek outside the stream.");
+        if (next < 0 || next > _data.Length)
+            throw new IOException("Seek outside the stream.");
         _position = (int)next;
         return _position;
     }

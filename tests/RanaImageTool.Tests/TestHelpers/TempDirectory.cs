@@ -7,24 +7,24 @@ public sealed class TempDirectory : IDisposable
     {
         string root = Path.Combine(Path.GetTempPath(), "RanaImageTool.Tests", Guid.NewGuid().ToString("N"));
         Root = Path.GetFullPath(root);
-        Directory.CreateDirectory(Root);
+        _ = Directory.CreateDirectory(Root);
     }
 
     public string Root { get; }
 
-    public string PathOf(params string[] parts) => Path.Combine(new[] { Root }.Concat(parts).ToArray());
+    public string PathOf(params string[] parts) => Path.Combine([Root, .. parts]);
 
     public string CreateDirectory(string relativePath)
     {
         string path = PathOf(relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries));
-        Directory.CreateDirectory(path);
+        _ = Directory.CreateDirectory(path);
         return path;
     }
 
     public string CreateTextFile(string relativePath, string content = "not an image")
     {
         string path = PathOf(relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;
     }
@@ -49,21 +49,40 @@ public sealed class TempDirectory : IDisposable
 
     private static void RestoreUnixPermissions(string root)
     {
-        try { File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); } catch { }
+        try
+        {
+            File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch { }
         foreach (string entry in Directory.EnumerateFileSystemEntries(root))
         {
             FileAttributes attributes;
-            try { attributes = File.GetAttributes(entry); } catch { continue; }
+            try
+            {
+                attributes = File.GetAttributes(entry);
+            }
+            catch
+            {
+                continue;
+            }
             if ((attributes & FileAttributes.ReparsePoint) != 0)
                 continue;
             if ((attributes & FileAttributes.Directory) != 0)
             {
-                try { File.SetUnixFileMode(entry, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); } catch { }
+                try
+                {
+                    File.SetUnixFileMode(entry, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                }
+                catch { }
                 RestoreUnixPermissions(entry);
             }
             else
             {
-                try { File.SetUnixFileMode(entry, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
+                try
+                {
+                    File.SetUnixFileMode(entry, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+                catch { }
             }
         }
     }

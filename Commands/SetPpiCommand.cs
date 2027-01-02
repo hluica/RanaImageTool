@@ -26,7 +26,7 @@ public sealed class SetPpiCommand(BatchProcessor batchProcessor) : AsyncCommand<
             settings.Verbose,
             settings.Quiet,
             settings.FixedPpi);
-        BatchSummary summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
+        var summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
         return summary.ExitCode;
     }
 }

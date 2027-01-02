@@ -8,7 +8,7 @@ public sealed class HelpAndVersionTests
     [Fact]
     public async Task RootHelpDescribesCommandsAndExitCodes()
     {
-        CliResult result = await CliTestHost.RunAsync(["--help"]);
+        var result = await CliTestHost.RunAsync(["--help"]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
         Assert.Contains("RanaImageTool 5.2.0", result.StdOut, StringComparison.Ordinal);
@@ -33,7 +33,7 @@ public sealed class HelpAndVersionTests
     public async Task HelpAliasesReturnZero(string value)
     {
         string[] args = value == "h" ? [] : [value];
-        CliResult result = await CliTestHost.RunAsync(args);
+        var result = await CliTestHost.RunAsync(args);
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("RanaImageTool 5.2.0", result.StdOut, StringComparison.Ordinal);
         Assert.Equal(string.Empty, result.StdErr);
@@ -46,7 +46,7 @@ public sealed class HelpAndVersionTests
     [InlineData("scan")]
     public async Task CommandHelpListsDefaultsRangesAndExcludesRemovedOptions(string command)
     {
-        CliResult result = await CliTestHost.RunAsync([command, "--help"]);
+        var result = await CliTestHost.RunAsync([command, "--help"]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
         Assert.Contains($"RanaImageTool {command}", result.StdOut, StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public sealed class HelpAndVersionTests
     [InlineData("-v")]
     public async Task VersionFormsReturnZeroAndStartWith500(string option)
     {
-        CliResult result = await CliTestHost.RunAsync([option]);
+        var result = await CliTestHost.RunAsync([option]);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(string.Empty, result.StdErr);
         Assert.Matches(@"^5\.2\.0(\+[0-9a-f]{40})?\r?\n?$", result.StdOut);
@@ -123,7 +123,7 @@ public sealed class HelpAndVersionTests
     [Fact]
     public async Task VersionIsNotAcceptedAsACommandOption()
     {
-        CliResult result = await CliTestHost.RunAsync(["scan", "-v"]);
+        var result = await CliTestHost.RunAsync(["scan", "-v"]);
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.StdOut);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);

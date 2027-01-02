@@ -24,7 +24,7 @@ public sealed class OutputPlanner : IOutputPlanner
         var entries = new List<OutputPlanEntry>(normalizedInputs.Count);
         var conflicts = new List<ConflictInfo>();
 
-        foreach (PlanningInput input in normalizedInputs)
+        foreach (var input in normalizedInputs)
         {
             string desired = ComputeDesiredTarget(input);
             bool inPlaceCandidate = input.AllowInPlace && OutputPath.AreSamePath(desired, input.SourcePath);
@@ -40,7 +40,7 @@ public sealed class OutputPlanner : IOutputPlanner
 
             bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(desired, input.SourcePath);
             entries.Add(new OutputPlanEntry(input.SourcePath, desired, desired, isInPlace));
-            reservedTargets.Add(desired);
+            _ = reservedTargets.Add(desired);
         }
 
         return new OutputPlan(entries, conflicts);
@@ -64,7 +64,7 @@ public sealed class OutputPlanner : IOutputPlanner
         var result = new List<OutputPlanEntry>(normalizedEntries.Count);
         var conflicts = new List<ConflictInfo>();
 
-        foreach (OutputPlanEntry entry in normalizedEntries)
+        foreach (var entry in normalizedEntries)
         {
             string desired = entry.DesiredTargetPath;
             bool inPlaceCandidate = entry.IsInPlace && OutputPath.AreSamePath(desired, entry.SourcePath);
@@ -80,7 +80,7 @@ public sealed class OutputPlanner : IOutputPlanner
 
             bool isInPlace = inPlaceCandidate && OutputPath.AreSamePath(desired, entry.SourcePath);
             result.Add(new OutputPlanEntry(entry.SourcePath, desired, desired, isInPlace));
-            reservedTargets.Add(desired);
+            _ = reservedTargets.Add(desired);
         }
 
         return new OutputPlan(result, conflicts);
@@ -94,12 +94,9 @@ public sealed class OutputPlanner : IOutputPlanner
         return OutputPath.Normalize(Path.Combine(directory, baseName + input.TargetExtension));
     }
 
-    private static string NormalizeExtension(string extension)
-    {
-        if (string.IsNullOrEmpty(extension))
-            throw new ArgumentException("A target extension is required.", nameof(extension));
-        return extension[0] == '.' ? extension : "." + extension;
-    }
+    private static string NormalizeExtension(string extension) => string.IsNullOrEmpty(extension)
+            ? throw new ArgumentException("A target extension is required.", nameof(extension))
+            : extension[0] == '.' ? extension : "." + extension;
 
     private static string? CheckConflict(
         string target,
@@ -124,7 +121,7 @@ public sealed class OutputPlanner : IOutputPlanner
         if (inPlace && matchingSources == 1 && OutputPath.AreSamePath(target, source))
             return null;
 
-        EntryKind kind = OutputPath.GetEntryKind(target);
+        var kind = OutputPath.GetEntryKind(target);
         return kind switch
         {
             EntryKind.Missing => null,

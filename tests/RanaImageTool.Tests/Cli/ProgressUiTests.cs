@@ -23,20 +23,40 @@ public sealed class ProgressUiTests
     public async Task BatchRunsFourStagesAndCountsFailures()
     {
         using var temp = new TempDirectory();
-        OutputTestSupport.CreateJpeg(temp.PathOf("good1.jpg"));
-        OutputTestSupport.CreateJpeg(temp.PathOf("good2.jpg"));
-        temp.CreateTextFile("bad.jpg", "not an image");
+        _ = OutputTestSupport.CreateJpeg(temp.PathOf("good1.jpg"));
+        _ = OutputTestSupport.CreateJpeg(temp.PathOf("good2.jpg"));
+        _ = temp.CreateTextFile("bad.jpg", "not an image");
         var progress = new RecordingProgressUi();
 
-        CliResult result = await CliTestHost.RunAsync(["convert", "-p", temp.Root], progressUi: progress);
+        var result = await CliTestHost.RunAsync(["convert", "-p", temp.Root], progressUi: progress);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Collection(
             progress.Stages,
-            stage => { Assert.Equal("Scanning", stage.Description); Assert.Null(stage.Total); Assert.Equal(0, stage.Advances); },
-            stage => { Assert.Equal("Inspecting", stage.Description); Assert.Equal(3, stage.Total); Assert.Equal(3, stage.Advances); },
-            stage => { Assert.Equal("Processing", stage.Description); Assert.Equal(2, stage.Total); Assert.Equal(2, stage.Advances); },
-            stage => { Assert.Equal("Committing", stage.Description); Assert.Equal(2, stage.Total); Assert.Equal(2, stage.Advances); });
+            stage =>
+            {
+                Assert.Equal("Scanning", stage.Description);
+                Assert.Null(stage.Total);
+                Assert.Equal(0, stage.Advances);
+            },
+            stage =>
+            {
+                Assert.Equal("Inspecting", stage.Description);
+                Assert.Equal(3, stage.Total);
+                Assert.Equal(3, stage.Advances);
+            },
+            stage =>
+            {
+                Assert.Equal("Processing", stage.Description);
+                Assert.Equal(2, stage.Total);
+                Assert.Equal(2, stage.Advances);
+            },
+            stage =>
+            {
+                Assert.Equal("Committing", stage.Description);
+                Assert.Equal(2, stage.Total);
+                Assert.Equal(2, stage.Advances);
+            });
         Assert.All(progress.Stages, stage => Assert.True(stage.Completed));
     }
 
@@ -44,17 +64,27 @@ public sealed class ProgressUiTests
     public async Task ScanRunsWalkSpinnerAndReadabilityProgress()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("a.jpg", "readable");
-        temp.CreateTextFile("b.png", "readable");
+        _ = temp.CreateTextFile("a.jpg", "readable");
+        _ = temp.CreateTextFile("b.png", "readable");
         var progress = new RecordingProgressUi();
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root], progressUi: progress);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root], progressUi: progress);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Collection(
             progress.Stages,
-            stage => { Assert.Equal("Scanning", stage.Description); Assert.Null(stage.Total); Assert.Equal(0, stage.Advances); },
-            stage => { Assert.Equal("Checking files", stage.Description); Assert.Equal(2, stage.Total); Assert.Equal(2, stage.Advances); });
+            stage =>
+            {
+                Assert.Equal("Scanning", stage.Description);
+                Assert.Null(stage.Total);
+                Assert.Equal(0, stage.Advances);
+            },
+            stage =>
+            {
+                Assert.Equal("Checking files", stage.Description);
+                Assert.Equal(2, stage.Total);
+                Assert.Equal(2, stage.Advances);
+            });
         Assert.All(progress.Stages, stage => Assert.True(stage.Completed));
     }
 
@@ -64,7 +94,7 @@ public sealed class ProgressUiTests
         foreach (string command in new[] { "webp", "convert", "setppi", "scan" })
         {
             using var temp = new TempDirectory();
-            temp.CreateTextFile(command == "webp" ? "a.webp" : "a.jpg", "not an image");
+            _ = temp.CreateTextFile(command == "webp" ? "a.webp" : "a.jpg", "not an image");
             foreach (string option in new[] { "--quiet", "--verbose" })
             {
                 var progress = new RecordingProgressUi();
@@ -79,8 +109,8 @@ public sealed class ProgressUiTests
     {
         using var writer = new StringWriter();
 
-        IAnsiConsole defaultConsole = ConsoleOutputFactory.Create(writer, useColor: true);
-        IAnsiConsole interactiveConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: true);
+        var defaultConsole = ConsoleOutputFactory.Create(writer, useColor: true);
+        var interactiveConsole = ConsoleOutputFactory.Create(writer, useColor: true, interactive: true);
 
         Assert.False(defaultConsole.Profile.Capabilities.Interactive);
         Assert.True(interactiveConsole.Profile.Capabilities.Interactive);
@@ -180,7 +210,7 @@ public sealed class ProgressUiTests
         using var writer = new StringWriter();
         var ui = new SpectreProgressUi(ConsoleOutputFactory.CreateProgress(writer, useColor: true, 80));
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => ui.RunAsync<int>("Processing", 2, async handle =>
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => ui.RunAsync<int>("Processing", 2, async handle =>
         {
             handle.Advance();
             await Task.Delay(160);
@@ -212,7 +242,7 @@ public sealed class ProgressUiTests
 
         Assert.Equal(1, exitCode);
         Assert.Empty(progress.Stages);
-        IReadOnlyList<TestConsoleEvent> events = console.Events;
+        var events = console.Events;
         int EventIndex(string stream, Func<string, bool> predicate) =>
             events.ToList().FindIndex(item => item.Stream == stream && predicate(item.Text));
         int inspected = EventIndex("out", text => text.StartsWith("[INFO] Inspected", StringComparison.Ordinal));
@@ -249,16 +279,16 @@ public sealed class ProgressUiTests
     {
         using var withProgressDir = new TempDirectory();
         using var withoutProgressDir = new TempDirectory();
-        foreach (TempDirectory temp in new[] { withProgressDir, withoutProgressDir })
+        foreach (var temp in new[] { withProgressDir, withoutProgressDir })
         {
-            OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
-            OutputTestSupport.CreateJpeg(temp.PathOf("b.jpg"));
-            temp.CreateTextFile("bad.jpg", "not an image");
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf("a.jpg"));
+            _ = OutputTestSupport.CreateJpeg(temp.PathOf("b.jpg"));
+            _ = temp.CreateTextFile("bad.jpg", "not an image");
         }
 
         var progress = new RecordingProgressUi();
-        CliResult withProgress = await CliTestHost.RunAsync(["convert", "-p", withProgressDir.Root], progressUi: progress);
-        CliResult withoutProgress = await CliTestHost.RunAsync(["convert", "-p", withoutProgressDir.Root]);
+        var withProgress = await CliTestHost.RunAsync(["convert", "-p", withProgressDir.Root], progressUi: progress);
+        var withoutProgress = await CliTestHost.RunAsync(["convert", "-p", withoutProgressDir.Root]);
 
         Assert.NotEmpty(progress.Stages);
         Assert.Equal(withoutProgress.ExitCode, withProgress.ExitCode);
@@ -277,18 +307,19 @@ public sealed class ProgressUiTests
         string source1 = temp.CreateTextFile("a.jpg", "source a");
         string source2 = temp.CreateTextFile("b.jpg", "source b");
         var planner = new OutputPlanner();
-        OutputPlan plan = planner.Plan(
+        var plan = planner.Plan(
             [new PlanningInput(source1, ".png", false), new PlanningInput(source2, ".png", false)],
             [source1, source2]);
         Assert.False(plan.HasConflicts);
         await using IOutputTransaction transaction = new OutputTransaction(planner);
-        StageSlot slot1 = await StageAsync(transaction, source1, plan.Entries.Single(entry => entry.SourcePath == source1), 0, "output a");
-        StageSlot slot2 = await StageAsync(transaction, source2, plan.Entries.Single(entry => entry.SourcePath == source2), 1, "output b");
+        var slot1 = await StageAsync(transaction, source1, plan.Entries.Single(entry => entry.SourcePath == source1), 0, "output a");
+        var slot2 = await StageAsync(transaction, source2, plan.Entries.Single(entry => entry.SourcePath == source2), 1, "output b");
         var callbacks = new List<CommitItemResult>();
 
-        CommitResult result = await transaction.CommitAsync([slot1, slot2], [source1, source2], item =>
+        var result = await transaction.CommitAsync([slot1, slot2], [source1, source2], item =>
         {
-            lock (callbacks) callbacks.Add(item);
+            lock (callbacks)
+                callbacks.Add(item);
             throw new InvalidOperationException("callback must not affect the transaction");
         });
 
@@ -309,7 +340,7 @@ public sealed class ProgressUiTests
         string source1 = temp.CreateTextFile("a.jpg", "source a");
         string source2 = temp.CreateTextFile("b.jpg", "source b");
         var planner = new OutputPlanner();
-        OutputPlan plan = planner.Plan(
+        var plan = planner.Plan(
             [new PlanningInput(source1, ".png", false), new PlanningInput(source2, ".png", false)],
             [source1, source2]);
         var observer = new CheckpointObserver((stage, _) =>
@@ -318,13 +349,14 @@ public sealed class ProgressUiTests
                 throw new IOException("injected commit failure");
         });
         await using IOutputTransaction transaction = new OutputTransaction(planner, observer);
-        StageSlot slot1 = await StageAsync(transaction, source1, plan.Entries.Single(entry => entry.SourcePath == source1), 0, "output a");
-        StageSlot slot2 = await StageAsync(transaction, source2, plan.Entries.Single(entry => entry.SourcePath == source2), 1, "output b");
+        var slot1 = await StageAsync(transaction, source1, plan.Entries.Single(entry => entry.SourcePath == source1), 0, "output a");
+        var slot2 = await StageAsync(transaction, source2, plan.Entries.Single(entry => entry.SourcePath == source2), 1, "output b");
         var callbacks = new List<CommitItemResult>();
 
-        CommitResult result = await transaction.CommitAsync([slot1, slot2], [source1, source2], item =>
+        var result = await transaction.CommitAsync([slot1, slot2], [source1, source2], item =>
         {
-            lock (callbacks) callbacks.Add(item);
+            lock (callbacks)
+                callbacks.Add(item);
         });
 
         Assert.Equal(2, callbacks.Count);
@@ -409,7 +441,7 @@ public sealed class ProgressUiTests
         int index,
         string content)
     {
-        StageSlot slot = await transaction.CreateStageAsync(index, source, entry, CancellationToken.None);
+        var slot = await transaction.CreateStageAsync(index, source, entry, CancellationToken.None);
         await slot.Stream.WriteAsync(Encoding.UTF8.GetBytes(content));
         await slot.Stream.FlushAsync();
         slot.Stream.Flush(flushToDisk: true);

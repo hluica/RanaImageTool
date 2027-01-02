@@ -20,7 +20,7 @@ public sealed class BatchProcessor(
     IProgressUi progress,
     RecyclableMemoryStreamManager streamManager)
 {
-    private const long ExtraBilledBytes = 4L * 1024 * 1024;
+    private const long EXTRA_BILLED_BYTES = 4L * 1024 * 1024;
     private readonly IImageProcessor _imageProcessor = imageProcessor;
     private readonly IOutputPlanner _outputPlanner = outputPlanner;
     private readonly IOutputTransactionFactory _transactionFactory = transactionFactory;
@@ -36,7 +36,7 @@ public sealed class BatchProcessor(
     {
         var stopwatch = Stopwatch.StartNew();
         bool showProgress = ProgressUiExtensions.ShouldShow(options.Quiet, options.Verbose);
-        VerboseReporter? verboseReporter = options.Verbose && !options.Quiet
+        var verboseReporter = options.Verbose && !options.Quiet
             ? new VerboseReporter(_console)
             : null;
         var summary = new BatchSummary
@@ -74,7 +74,7 @@ public sealed class BatchProcessor(
         if (!options.Quiet)
             _console.WriteOut($"[INFO] Scanning: {ConsoleText.DisplayPath(root)}");
 
-        IReadOnlySet<string> extensions = options.Kind switch
+        var extensions = options.Kind switch
         {
             CommandKind.Webp => SupportedExtensions.Webp,
             CommandKind.Convert => SupportedExtensions.Convert,
@@ -169,7 +169,7 @@ public sealed class BatchProcessor(
 
         try
         {
-            await _progress.RunStageAsync(
+            _ = await _progress.RunStageAsync(
                 showProgress,
                 "Inspecting",
                 files.Count,
@@ -269,7 +269,7 @@ public sealed class BatchProcessor(
         if (plan.HasConflicts)
         {
             summary.EnvironmentFailure = true;
-            foreach (ConflictInfo conflict in plan.Conflicts)
+            foreach (var conflict in plan.Conflicts)
             {
                 summary.Conflicts.Add(conflict);
                 var failure = new BatchFailure(conflict.SourcePath, conflict.TargetPath, conflict.Reason, true);
@@ -283,13 +283,13 @@ public sealed class BatchProcessor(
         }
 
         var planBySource = new Dictionary<string, OutputPlanEntry>(StringComparer.Ordinal);
-        foreach (OutputPlanEntry entry in plan.Entries)
+        foreach (var entry in plan.Entries)
             planBySource[entry.SourcePath] = entry;
 
         var prepared = new List<PreparedCandidate>();
         foreach (var valid in validHeaders)
         {
-            if (!planBySource.TryGetValue(valid.SourcePath, out OutputPlanEntry? entry))
+            if (!planBySource.TryGetValue(valid.SourcePath, out var entry))
             {
                 var failure = new BatchFailure(valid.SourcePath, null, "Output planner did not return a target for this input.", true);
                 failures.Add(failure);
@@ -301,7 +301,7 @@ public sealed class BatchProcessor(
             long billed;
             try
             {
-                billed = checked(valid.Header.FileLength + (32L * valid.Header.Width * valid.Header.Height) + ExtraBilledBytes);
+                billed = checked(valid.Header.FileLength + (32L * valid.Header.Width * valid.Header.Height) + EXTRA_BILLED_BYTES);
             }
             catch (OverflowException)
             {
@@ -333,11 +333,11 @@ public sealed class BatchProcessor(
         }
 
         var staged = new ConcurrentDictionary<int, StageSlot>();
-        var workerCount = Math.Max(1, Environment.ProcessorCount - 1);
-        await using IOutputTransaction transaction = _transactionFactory.Create();
+        int workerCount = Math.Max(1, Environment.ProcessorCount - 1);
+        await using var transaction = _transactionFactory.Create();
         try
         {
-            await _progress.RunStageAsync(
+            _ = await _progress.RunStageAsync(
                 showProgress,
                 "Processing",
                 prepared.Count,
@@ -373,7 +373,7 @@ public sealed class BatchProcessor(
         }
         catch (OperationCanceledException)
         {
-            CleanupResult abort = await transaction.AbortAsync().ConfigureAwait(false);
+            var abort = await transaction.AbortAsync().ConfigureAwait(false);
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
@@ -383,7 +383,7 @@ public sealed class BatchProcessor(
         }
         catch (Exception ex)
         {
-            CleanupResult abort = await transaction.AbortAsync().ConfigureAwait(false);
+            var abort = await transaction.AbortAsync().ConfigureAwait(false);
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after an unexpected processing error.", true));
             envFailures.Add(new BatchFailure(root, null, $"Unexpected processing failure: {ex.Message}", true, ex));
@@ -397,7 +397,7 @@ public sealed class BatchProcessor(
 
         if (cancellationToken.IsCancellationRequested)
         {
-            CleanupResult abort = await transaction.AbortAsync().ConfigureAwait(false);
+            var abort = await transaction.AbortAsync().ConfigureAwait(false);
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
@@ -409,7 +409,7 @@ public sealed class BatchProcessor(
         var successfulSlots = staged.Values.OrderBy(slot => slot.Index).ToList();
         if (successfulSlots.Count == 0)
         {
-            CleanupResult abort = await transaction.AbortAsync().ConfigureAwait(false);
+            var abort = await transaction.AbortAsync().ConfigureAwait(false);
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs.", true));
             FinalizeSummary(summary, failures, envFailures, budget, options);
@@ -424,7 +424,7 @@ public sealed class BatchProcessor(
         }
         catch (OperationCanceledException)
         {
-            CleanupResult abort = await transaction.AbortAsync().ConfigureAwait(false);
+            var abort = await transaction.AbortAsync().ConfigureAwait(false);
             foreach (string failure in abort.Failures)
                 envFailures.Add(new BatchFailure(failure, null, "Failed to clean up staged outputs after cancellation.", true));
             summary.Cancelled = true;
@@ -473,7 +473,7 @@ public sealed class BatchProcessor(
             return summary;
         }
 
-        foreach (OutputPlanEntry entry in commit.FinalEntries)
+        foreach (var entry in commit.FinalEntries)
         {
             if (commit.CommittedPaths.Contains(entry.TargetPath, StringComparer.Ordinal))
                 summary.CommittedPaths.Add(entry.TargetPath);
@@ -486,13 +486,13 @@ public sealed class BatchProcessor(
         }
 
         summary.CommittedCount = summary.CommittedPaths.Count;
-        foreach (CommitFailure failure in commit.FailedItems)
+        foreach (var failure in commit.FailedItems)
         {
             failures.Add(new BatchFailure(failure.SourcePath, failure.TargetPath, failure.Reason, true, failure.Exception));
             summary.EnvironmentFailure = true;
         }
 
-        foreach (ConflictInfo conflict in commit.Conflicts)
+        foreach (var conflict in commit.Conflicts)
         {
             summary.Conflicts.Add(conflict);
             failures.Add(new BatchFailure(conflict.SourcePath, conflict.TargetPath, conflict.Reason, true));
@@ -544,7 +544,7 @@ public sealed class BatchProcessor(
         FileStream? stageStream = null;
         try
         {
-            using MemoryBudget.Lease lease = await budget.AcquireAsync(candidate.BilledBytes, cancellationToken).ConfigureAwait(false);
+            using var lease = await budget.AcquireAsync(candidate.BilledBytes, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             _observer.Checkpoint("budget-acquired", source);
 
@@ -556,7 +556,7 @@ public sealed class BatchProcessor(
                 return;
             }
 
-            using RecyclableMemoryStream input = _streamManager.GetStream("input", (int)candidate.Header.FileLength);
+            using var input = _streamManager.GetStream("input", (int)candidate.Header.FileLength);
             ValidatedImage validated;
             try
             {
@@ -629,7 +629,7 @@ public sealed class BatchProcessor(
                 stageStream = null;
                 _observer.Checkpoint("staged-file-flushed", source);
 
-                ImageFormatKind expectedFormat = options.Kind == CommandKind.SetPpi
+                var expectedFormat = options.Kind == CommandKind.SetPpi
                     ? candidate.Header.Format
                     : ImageFormatKind.Png;
                 await using (var verification = new FileStream(
@@ -663,7 +663,11 @@ public sealed class BatchProcessor(
         {
             if (stageStream is not null)
             {
-                try { await stageStream.DisposeAsync().ConfigureAwait(false); } catch { }
+                try
+                {
+                    await stageStream.DisposeAsync().ConfigureAwait(false);
+                }
+                catch { }
             }
 
             if (slot is not null)
@@ -722,7 +726,7 @@ public sealed class BatchProcessor(
         {
             foreach (string path in summary.CommittedPaths)
                 verboseReporter.ReportCommitted(path);
-            foreach (BatchFailure failure in summary.Failures)
+            foreach (var failure in summary.Failures)
                 verboseReporter.ReportFailure(failure);
         }
 
@@ -763,10 +767,10 @@ public sealed class BatchProcessor(
 
     private void WriteFailures(BatchSummary summary)
     {
-        foreach (ConflictInfo conflict in summary.Conflicts)
+        foreach (var conflict in summary.Conflicts)
             _console.WriteErr($"[ERROR] {ConsoleText.DisplayPath(conflict.SourcePath)} -> {ConsoleText.DisplayPath(conflict.TargetPath)}: {ConsoleText.DisplayPath(conflict.Reason)}");
 
-        foreach (BatchFailure failure in summary.Failures)
+        foreach (var failure in summary.Failures)
         {
             string target = failure.TargetPath is null ? string.Empty : $" -> {ConsoleText.DisplayPath(failure.TargetPath)}";
             _console.WriteErr($"[ERROR] {ConsoleText.DisplayPath(failure.SourcePath)}{target}: {ConsoleText.DisplayPath(failure.Reason)}");
@@ -779,7 +783,7 @@ public sealed class BatchProcessor(
         private readonly object _gate = new();
         private readonly HashSet<string> _started = new(StringComparer.Ordinal);
         private readonly HashSet<string> _committed = new(StringComparer.Ordinal);
-        private readonly HashSet<BatchFailure> _failed = new();
+        private readonly HashSet<BatchFailure> _failed = [];
 
         public void ReportStarted(string source)
         {

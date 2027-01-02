@@ -19,10 +19,10 @@ static async Task<int> RunMainAsync(string[] args)
         bool outputIsTerminal = !Console.IsOutputRedirected;
         bool outputUsesColor = ConsoleOutputCapabilities.DetectForStdout();
         bool errorUsesColor = ConsoleOutputCapabilities.DetectForStderr();
-        IAnsiConsole stdout = ConsoleOutputFactory.Create(Console.Out, outputUsesColor, interactive: outputIsTerminal);
-        IAnsiConsole stderr = ConsoleOutputFactory.Create(Console.Error, errorUsesColor, interactive: !Console.IsErrorRedirected);
+        var stdout = ConsoleOutputFactory.Create(Console.Out, outputUsesColor, interactive: outputIsTerminal);
+        var stderr = ConsoleOutputFactory.Create(Console.Error, errorUsesColor, interactive: !Console.IsErrorRedirected);
         var console = new AppConsole(stdout, stderr, outputIsTerminal, outputUsesColor, errorUsesColor);
-        IProgressUi progressUi = ProgressUiFactory.CreateForStdout(
+        var progressUi = ProgressUiFactory.CreateForStdout(
             Console.Out,
             outputIsTerminal,
             outputUsesColor,

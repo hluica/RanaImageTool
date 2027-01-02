@@ -8,7 +8,7 @@ public sealed class ControlCharacterErrorTests
     [Fact]
     public async Task UnknownCommandWithControlCharactersIsEscapedInStderr()
     {
-        CliResult result = await CliTestHost.RunAsync(["bad\u0001cmd"]);
+        var result = await CliTestHost.RunAsync(["bad\u0001cmd"]);
 
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.StdOut);
@@ -22,7 +22,7 @@ public sealed class ControlCharacterErrorTests
     [Fact]
     public async Task UnknownOptionWithControlCharactersIsEscapedInStderr()
     {
-        CliResult result = await CliTestHost.RunAsync(["scan", "--bad\u0002opt"]);
+        var result = await CliTestHost.RunAsync(["scan", "--bad\u0002opt"]);
 
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.StdOut);
@@ -38,7 +38,7 @@ public sealed class ControlCharacterErrorTests
         using var temp = new TempDirectory();
         string root = temp.PathOf("missing\u0003root");
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", root]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", root]);
 
         Assert.Equal(1, result.ExitCode);
         Assert.DoesNotContain("Format", result.StdOut, StringComparison.Ordinal);
@@ -56,7 +56,7 @@ public sealed class ControlCharacterErrorTests
         using var temp = new TempDirectory();
         string invalid = temp.Root + "\0trailing";
 
-        CliResult scan = await CliTestHost.RunAsync(["scan", "-p", invalid]);
+        var scan = await CliTestHost.RunAsync(["scan", "-p", invalid]);
         Assert.Equal(1, scan.ExitCode);
         Assert.Contains("[ERROR]", scan.StdErr, StringComparison.Ordinal);
         Assert.Contains("Invalid root path", scan.StdErr, StringComparison.Ordinal);
@@ -64,7 +64,7 @@ public sealed class ControlCharacterErrorTests
         Assert.DoesNotContain("Format", scan.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("Total", scan.StdOut, StringComparison.Ordinal);
 
-        CliResult convert = await CliTestHost.RunAsync(["convert", "-p", invalid]);
+        var convert = await CliTestHost.RunAsync(["convert", "-p", invalid]);
         Assert.Equal(1, convert.ExitCode);
         Assert.Contains("[ERROR]", convert.StdErr, StringComparison.Ordinal);
         Assert.Contains("Invalid root path", convert.StdErr, StringComparison.Ordinal);

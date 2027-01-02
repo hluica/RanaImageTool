@@ -13,7 +13,7 @@ public sealed class BatchSkipWarningTests
         using var normalFixture = new BatchSkipFixture(jpeg);
         using var quietFixture = new BatchSkipFixture(jpeg);
 
-        CliResult normal = await CliTestHost.RunAsync(["convert", "-p", normalFixture.Temp.Root]);
+        var normal = await CliTestHost.RunAsync(["convert", "-p", normalFixture.Temp.Root]);
         Assert.Equal(0, normal.ExitCode);
         Assert.Contains("[WARNING] Skipped 1 hidden file(s)", normal.StdErr, StringComparison.Ordinal);
         Assert.Contains("1 symbolic link(s)/junction(s)", normal.StdErr, StringComparison.Ordinal);
@@ -22,7 +22,7 @@ public sealed class BatchSkipWarningTests
         Assert.False(File.Exists(normalFixture.Temp.PathOf("visible.jpg")));
         CliTestHost.AssertNoAnsi(normal);
 
-        CliResult quiet = await CliTestHost.RunAsync(["convert", "-p", quietFixture.Temp.Root, "--quiet"]);
+        var quiet = await CliTestHost.RunAsync(["convert", "-p", quietFixture.Temp.Root, "--quiet"]);
         Assert.Equal(0, quiet.ExitCode);
         Assert.DoesNotContain("[WARNING]", quiet.StdErr, StringComparison.Ordinal);
         Assert.DoesNotContain("[INFO]", quiet.StdOut, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class BatchSkipWarningTests
         {
             Temp = new TempDirectory();
             _external = Path.Combine(Path.GetTempPath(), "RanaImageTool.Tests", "external", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(_external);
+            _ = Directory.CreateDirectory(_external);
             File.WriteAllBytes(Temp.PathOf("visible.jpg"), jpeg);
             FsTestHelpers.CreateHiddenFile(Temp.PathOf(".hidden.jpg"), "hidden");
             FsTestHelpers.CreateDirectoryLink(Temp.PathOf("linked"), _external);

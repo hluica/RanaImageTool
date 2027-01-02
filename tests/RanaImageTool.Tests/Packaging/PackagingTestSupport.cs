@@ -16,7 +16,7 @@ public static class PackagingTestSupport
         if (!string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured))
             return Path.GetFullPath(configured);
 
-        var starts = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() };
+        string[] starts = [AppContext.BaseDirectory, Directory.GetCurrentDirectory()];
         foreach (string start in starts)
         {
             var directory = new DirectoryInfo(Path.GetFullPath(start));
@@ -63,8 +63,8 @@ public static class PackagingTestSupport
         if (!process.Start())
             throw new InvalidOperationException($"Failed to start '{fileName}'.");
 
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(timeoutMilliseconds);
         try
         {
@@ -72,7 +72,11 @@ public static class PackagingTestSupport
         }
         catch (OperationCanceledException)
         {
-            try { process.Kill(entireProcessTree: true); } catch { }
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch { }
             throw new TimeoutException($"Process '{fileName}' did not exit within {timeoutMilliseconds} ms.");
         }
 
@@ -90,15 +94,15 @@ public static class PackagingTestSupport
 
     public static async Task<string> GitHeadAsync(string repoRoot)
     {
-        ProcessResult result = await GitAsync(repoRoot, "rev-parse", "HEAD");
+        var result = await GitAsync(repoRoot, "rev-parse", "HEAD");
         Assert.True(result.ExitCode == 0, $"git rev-parse HEAD failed: {result.StdErr}");
         return result.StdOut.Trim();
     }
 
     public static string ReadZipText(string packagePath, string entryName)
     {
-        using ZipArchive archive = ZipFile.OpenRead(packagePath);
-        ZipArchiveEntry entry = archive.GetEntry(entryName)
+        using var archive = ZipFile.OpenRead(packagePath);
+        var entry = archive.GetEntry(entryName)
             ?? throw new InvalidOperationException($"Package entry '{entryName}' was not found.");
         using var reader = new StreamReader(entry.Open(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd();
@@ -106,8 +110,8 @@ public static class PackagingTestSupport
 
     public static IReadOnlyList<string> ReadZipEntryNames(string packagePath)
     {
-        using ZipArchive archive = ZipFile.OpenRead(packagePath);
-        return archive.Entries.Select(entry => entry.FullName).ToList();
+        using var archive = ZipFile.OpenRead(packagePath);
+        return [.. archive.Entries.Select(entry => entry.FullName)];
     }
 
     public static IEnumerable<string> EnumerateFiles(string root, string pattern = "*")
@@ -118,16 +122,16 @@ public static class PackagingTestSupport
 
     public static IReadOnlyList<(string Package, string Version)> ReadLockPackages(string lockFilePath)
     {
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(lockFilePath));
+        using var document = JsonDocument.Parse(File.ReadAllText(lockFilePath));
         var result = new List<(string, string)>();
-        if (!document.RootElement.TryGetProperty("dependencies", out JsonElement dependencies))
+        if (!document.RootElement.TryGetProperty("dependencies", out var dependencies))
             return result;
 
-        foreach (JsonProperty framework in dependencies.EnumerateObject())
+        foreach (var framework in dependencies.EnumerateObject())
         {
-            foreach (JsonProperty package in framework.Value.EnumerateObject())
+            foreach (var package in framework.Value.EnumerateObject())
             {
-                string? resolved = package.Value.TryGetProperty("resolved", out JsonElement resolvedElement)
+                string? resolved = package.Value.TryGetProperty("resolved", out var resolvedElement)
                     ? resolvedElement.GetString()
                     : null;
                 if (!string.IsNullOrEmpty(resolved))
@@ -152,14 +156,14 @@ public static class PackagingTestSupport
     {
         if (OperatingSystem.IsWindows())
             return true;
-        UnixFileMode mode = File.GetUnixFileMode(path);
+        var mode = File.GetUnixFileMode(path);
         return (mode & UnixFileMode.UserExecute) != 0;
     }
 
     public static ProcessResult RunBashWithFakeDotnet(string workDirectory, string scriptPath, bool vulnerable)
     {
         string binDirectory = Path.Combine(workDirectory, "bin");
-        Directory.CreateDirectory(binDirectory);
+        _ = Directory.CreateDirectory(binDirectory);
         string fakeDotnet = Path.Combine(binDirectory, "dotnet");
         string report = vulnerable
             ? "{\"projects\":[{\"frameworks\":[{\"topLevelPackages\":[{\"id\":\"Fake.Package\",\"resolvedVersion\":\"1.2.3\",\"vulnerabilities\":[{\"severity\":\"High\",\"advisoryurl\":\"https://example.invalid/advisory\"}]}]}]}]}"
@@ -174,7 +178,7 @@ public static class PackagingTestSupport
             ["PATH"] = path,
             ["FAKE_VULNERABLE"] = vulnerable ? "1" : "0",
         };
-        ProcessResult result = Task.Run(() => RunAsync("bash", new[] { scriptPath }, workDirectory, environment)).GetAwaiter().GetResult();
+        var result = Task.Run(() => RunAsync("bash", [scriptPath], workDirectory, environment)).GetAwaiter().GetResult();
         return result;
     }
 }

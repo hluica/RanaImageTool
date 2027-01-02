@@ -33,7 +33,7 @@ internal static class ImageTestInspector
         public List<byte[]> ExifTiffs { get; } = [];
         public byte[] Idat { get; set; } = [];
         public List<(string Key, string Value)> Texts { get; } = [];
-        public List<string> ChunkTypes => Chunks.Select(chunk => chunk.Type).ToList();
+        public List<string> ChunkTypes => [.. Chunks.Select(chunk => chunk.Type)];
     }
 
     public sealed class WebpInfo
@@ -51,17 +51,17 @@ internal static class ImageTestInspector
         public bool Has(ushort tag) => Entries.ContainsKey(tag);
 
         public ushort? GetShort(ushort tag)
-            => Entries.TryGetValue(tag, out TiffValue? value) && value.UnsignedNumbers.Count > 0
+            => Entries.TryGetValue(tag, out var value) && value.UnsignedNumbers.Count > 0
                 ? (ushort)value.UnsignedNumbers[0]
                 : null;
 
         public (uint Numerator, uint Denominator)? GetRational(ushort tag)
-            => Entries.TryGetValue(tag, out TiffValue? value) && value.Rationals.Count > 0
+            => Entries.TryGetValue(tag, out var value) && value.Rationals.Count > 0
                 ? value.Rationals[0]
                 : null;
 
         public string? GetAscii(ushort tag)
-            => Entries.TryGetValue(tag, out TiffValue? value) ? value.Ascii : null;
+            => Entries.TryGetValue(tag, out var value) ? value.Ascii : null;
     }
 
     public sealed class TiffValue
@@ -74,12 +74,12 @@ internal static class ImageTestInspector
         public string? Ascii { get; set; }
     }
 
-    public const ushort TagOrientation = 0x0112;
-    public const ushort TagXResolution = 0x011A;
-    public const ushort TagYResolution = 0x011B;
-    public const ushort TagResolutionUnit = 0x0128;
-    public const ushort TagArtist = 0x013B;
-    public const ushort TagImageDescription = 0x010E;
+    public const ushort TAG_ORIENTATION = 0x0112;
+    public const ushort TAG_X_RESOLUTION = 0x011A;
+    public const ushort TAG_Y_RESOLUTION = 0x011B;
+    public const ushort TAG_RESOLUTION_UNIT = 0x0128;
+    public const ushort TAG_ARTIST = 0x013B;
+    public const ushort TAG_IMAGE_DESCRIPTION = 0x010E;
 
     public static JpegInfo InspectJpeg(byte[] bytes)
     {
@@ -92,8 +92,10 @@ internal static class ImageTestInspector
         {
             if (bytes[i] != 0xFF)
                 throw new InvalidDataException($"Expected JPEG marker at {i}.");
-            while (i < bytes.Length && bytes[i] == 0xFF) i++;
-            if (i >= bytes.Length) throw new InvalidDataException("Truncated JPEG marker.");
+            while (i < bytes.Length && bytes[i] == 0xFF)
+                i++;
+            if (i >= bytes.Length)
+                throw new InvalidDataException("Truncated JPEG marker.");
             byte marker = bytes[i++];
             if (marker == 0xD9)
             {
@@ -101,27 +103,33 @@ internal static class ImageTestInspector
                 break;
             }
 
-            if (marker == 0xD8 || marker == 0x01 || marker is >= 0xD0 and <= 0xD7)
+            if (marker is 0xD8 or 0x01 or (>= 0xD0 and <= 0xD7))
                 continue;
             if (marker == 0xDA)
             {
                 int sos = i - 2;
-                if (i + 2 > bytes.Length) throw new InvalidDataException("Truncated SOS length.");
+                if (i + 2 > bytes.Length)
+                    throw new InvalidDataException("Truncated SOS length.");
                 int sosLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(i, 2));
-                if (sosLength < 2 || i + sosLength > bytes.Length) throw new InvalidDataException("SOS length out of bounds.");
+                if (sosLength < 2 || i + sosLength > bytes.Length)
+                    throw new InvalidDataException("SOS length out of bounds.");
                 byte[] sosHeader = bytes.AsSpan(i + 2, sosLength - 2).ToArray();
                 info.Segments.Add((marker, sosHeader));
                 info.SosOffset = sos;
                 int eoi = bytes.Length - 2;
-                while (eoi >= i && !(bytes[eoi] == 0xFF && bytes[eoi + 1] == 0xD9)) eoi--;
-                if (eoi < i) throw new InvalidDataException("JPEG EOI was not found.");
+                while (eoi >= i && !(bytes[eoi] == 0xFF && bytes[eoi + 1] == 0xD9))
+                    eoi--;
+                if (eoi < i)
+                    throw new InvalidDataException("JPEG EOI was not found.");
                 info.EoiOffset = eoi;
                 break;
             }
 
-            if (i + 2 > bytes.Length) throw new InvalidDataException("Truncated JPEG segment length.");
+            if (i + 2 > bytes.Length)
+                throw new InvalidDataException("Truncated JPEG segment length.");
             int length = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(i, 2));
-            if (length < 2 || i + length > bytes.Length) throw new InvalidDataException("JPEG segment length out of bounds.");
+            if (length < 2 || i + length > bytes.Length)
+                throw new InvalidDataException("JPEG segment length out of bounds.");
             byte[] payload = bytes.AsSpan(i + 2, length - 2).ToArray();
             info.Segments.Add((marker, payload));
             if (marker == 0xE0 && payload.Length >= 14 && payload.AsSpan(0, 5).SequenceEqual("JFIF\0"u8))
@@ -135,9 +143,7 @@ internal static class ImageTestInspector
             i += length;
         }
 
-        if (info.SosOffset == 0 || info.EoiOffset == 0)
-            throw new InvalidDataException("JPEG SOS/EOI was not found.");
-        return info;
+        return info.SosOffset == 0 || info.EoiOffset == 0 ? throw new InvalidDataException("JPEG SOS/EOI was not found.") : info;
     }
 
     public static PngInfo InspectPng(byte[] bytes, bool validateCrc = true)
@@ -151,13 +157,15 @@ internal static class ImageTestInspector
         while (position + 12 <= bytes.Length)
         {
             uint length = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(position, 4));
-            if (length > int.MaxValue || position + 12L + length > bytes.Length) throw new InvalidDataException("PNG chunk out of bounds.");
+            if (length > int.MaxValue || position + 12L + length > bytes.Length)
+                throw new InvalidDataException("PNG chunk out of bounds.");
             string type = Encoding.ASCII.GetString(bytes, position + 4, 4);
             byte[] data = bytes.AsSpan(position + 8, (int)length).ToArray();
             uint stored = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(position + 8 + (int)length, 4));
             uint computed = Crc32(bytes.AsSpan(position + 4, 4 + (int)length));
             var chunk = new PngChunk(type, data, stored, computed);
-            if (validateCrc && stored != computed) throw new InvalidDataException($"PNG CRC mismatch in {type}.");
+            if (validateCrc && stored != computed)
+                throw new InvalidDataException($"PNG CRC mismatch in {type}.");
             info.Chunks.Add(chunk);
             switch (type)
             {
@@ -180,9 +188,11 @@ internal static class ImageTestInspector
                     break;
             }
             position += 12 + (int)length;
-            if (type == "IEND") break;
+            if (type == "IEND")
+                break;
         }
-        if (position != bytes.Length) throw new InvalidDataException("PNG has trailing bytes.");
+        if (position != bytes.Length)
+            throw new InvalidDataException("PNG has trailing bytes.");
         info.Idat = idat.ToArray();
         return info;
     }
@@ -193,18 +203,21 @@ internal static class ImageTestInspector
             throw new InvalidDataException("Invalid WebP header.");
         var info = new WebpInfo();
         int declared = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4, 4)) + 8;
-        if (validateRiffSize && declared != bytes.Length) throw new InvalidDataException("WebP RIFF size mismatch.");
+        if (validateRiffSize && declared != bytes.Length)
+            throw new InvalidDataException("WebP RIFF size mismatch.");
         int position = 12;
         while (position + 8 <= bytes.Length)
         {
             string fourcc = Encoding.ASCII.GetString(bytes, position, 4);
             int size = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position + 4, 4));
-            if (size < 0 || position + 8L + size > bytes.Length) throw new InvalidDataException($"WebP chunk {fourcc} out of bounds.");
+            if (size < 0 || position + 8L + size > bytes.Length)
+                throw new InvalidDataException($"WebP chunk {fourcc} out of bounds.");
             byte[] data = bytes.AsSpan(position + 8, size).ToArray();
             info.Chunks.Add((fourcc, data));
             if (fourcc == "EXIF")
                 info.ExifTiffs.Add(data.AsSpan(0, 6).SequenceEqual("Exif\0\0"u8) ? data[6..] : data);
-            if (fourcc == "VP8X" && data.Length >= 1) info.Vp8xFlags = data[0];
+            if (fourcc == "VP8X" && data.Length >= 1)
+                info.Vp8xFlags = data[0];
             position += 8 + size + (size & 1);
         }
         return info;
@@ -212,20 +225,25 @@ internal static class ImageTestInspector
 
     public static TiffInfo ParseTiff(byte[] tiff)
     {
-        if (tiff.Length < 8) throw new InvalidDataException("TIFF header is truncated.");
+        if (tiff.Length < 8)
+            throw new InvalidDataException("TIFF header is truncated.");
         bool little = tiff[0] == (byte)'I' && tiff[1] == (byte)'I';
         bool big = tiff[0] == (byte)'M' && tiff[1] == (byte)'M';
-        if (!little && !big) throw new InvalidDataException("Unknown TIFF byte order.");
+        if (!little && !big)
+            throw new InvalidDataException("Unknown TIFF byte order.");
         ushort magic = ReadUInt16(tiff.AsSpan(2, 2), little);
-        if (magic != 42) throw new InvalidDataException("Invalid TIFF magic.");
+        if (magic != 42)
+            throw new InvalidDataException("Invalid TIFF magic.");
         uint ifdOffset = ReadUInt32(tiff.AsSpan(4, 4), little);
-        if (ifdOffset + 2 > tiff.Length) throw new InvalidDataException("TIFF IFD offset out of bounds.");
+        if (ifdOffset + 2 > tiff.Length)
+            throw new InvalidDataException("TIFF IFD offset out of bounds.");
         ushort count = ReadUInt16(tiff.AsSpan((int)ifdOffset, 2), little);
-        if (ifdOffset + 2 + count * 12L + 4 > tiff.Length) throw new InvalidDataException("TIFF IFD is truncated.");
+        if (ifdOffset + 2 + (count * 12L) + 4 > tiff.Length)
+            throw new InvalidDataException("TIFF IFD is truncated.");
         var info = new TiffInfo { LittleEndian = little };
         for (int index = 0; index < count; index++)
         {
-            int entryOffset = (int)ifdOffset + 2 + index * 12;
+            int entryOffset = (int)ifdOffset + 2 + (index * 12);
             ushort tag = ReadUInt16(tiff.AsSpan(entryOffset, 2), little);
             ushort type = ReadUInt16(tiff.AsSpan(entryOffset + 2, 2), little);
             uint valueCount = ReadUInt32(tiff.AsSpan(entryOffset + 4, 4), little);
@@ -241,7 +259,8 @@ internal static class ImageTestInspector
             else
             {
                 uint offset = ReadUInt32(raw.AsSpan(8, 4), little);
-                if (offset + dataSize > tiff.Length) throw new InvalidDataException($"TIFF tag 0x{tag:X4} data out of bounds.");
+                if (offset + dataSize > tiff.Length)
+                    throw new InvalidDataException($"TIFF tag 0x{tag:X4} data out of bounds.");
                 data = tiff.AsSpan((int)offset, (int)dataSize).ToArray();
             }
 
@@ -253,14 +272,16 @@ internal static class ImageTestInspector
                     value.Ascii = Encoding.ASCII.GetString(data, 0, zero >= 0 ? zero : data.Length);
                     break;
                 case 3:
-                    for (int n = 0; n < valueCount; n++) value.UnsignedNumbers.Add(ReadUInt16(data.AsSpan(n * 2, 2), little));
+                    for (int n = 0; n < valueCount; n++)
+                        value.UnsignedNumbers.Add(ReadUInt16(data.AsSpan(n * 2, 2), little));
                     break;
                 case 4:
-                    for (int n = 0; n < valueCount; n++) value.UnsignedNumbers.Add(ReadUInt32(data.AsSpan(n * 4, 4), little));
+                    for (int n = 0; n < valueCount; n++)
+                        value.UnsignedNumbers.Add(ReadUInt32(data.AsSpan(n * 4, 4), little));
                     break;
                 case 5:
                     for (int n = 0; n < valueCount; n++)
-                        value.Rationals.Add((ReadUInt32(data.AsSpan(n * 8, 4), little), ReadUInt32(data.AsSpan(n * 8 + 4, 4), little)));
+                        value.Rationals.Add((ReadUInt32(data.AsSpan(n * 8, 4), little), ReadUInt32(data.AsSpan((n * 8) + 4, 4), little)));
                     break;
             }
             info.Entries[tag] = value;
@@ -278,7 +299,7 @@ internal static class ImageTestInspector
 
     private static uint[] BuildCrcTable()
     {
-        var table = new uint[256];
+        uint[] table = new uint[256];
         for (uint n = 0; n < table.Length; n++)
         {
             uint c = n;

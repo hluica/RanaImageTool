@@ -4,9 +4,7 @@ namespace RanaImageTool.Cli;
 
 public static class HelpText
 {
-    public static string ForRoot()
-    {
-        return string.Join(Environment.NewLine, new[]
+    public static string ForRoot() => string.Join(Environment.NewLine, new[]
         {
             "RanaImageTool 5.2.0",
             "",
@@ -38,7 +36,6 @@ public static class HelpText
             "",
             "Run 'RanaImageTool <command> --help' for command options and defaults.",
         });
-    }
 
     public static string ForCommand(CommandKind kind)
     {

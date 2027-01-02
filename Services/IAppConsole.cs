@@ -81,7 +81,7 @@ public sealed class AppConsole(
         try
         {
             console.Write(new Markup(markup));
-            TextWriter writer = console.Profile.Out.Writer;
+            var writer = console.Profile.Out.Writer;
             writer.Write(Environment.NewLine);
             writer.Flush();
         }
@@ -89,7 +89,7 @@ public sealed class AppConsole(
         {
             // 样式渲染失败时降级为纯文本，不丢行、不改变退出码。
             WriteRaw(console, plain);
-            TextWriter writer = console.Profile.Out.Writer;
+            var writer = console.Profile.Out.Writer;
             writer.Write(Environment.NewLine);
             writer.Flush();
         }
@@ -97,7 +97,7 @@ public sealed class AppConsole(
 
     private static void WriteRaw(IAnsiConsole console, string text)
     {
-        TextWriter writer = console.Profile.Out.Writer;
+        var writer = console.Profile.Out.Writer;
         writer.Write(text);
         writer.Flush();
     }
@@ -113,10 +113,7 @@ public static class ConsoleText
         var builder = new StringBuilder(path.Length);
         foreach (char c in path)
         {
-            if (char.IsControl(c))
-                builder.Append("U+").Append(((int)c).ToString("X4"));
-            else
-                builder.Append(c);
+            _ = char.IsControl(c) ? builder.Append("U+").Append(((int)c).ToString("X4")) : builder.Append(c);
         }
 
         return builder.ToString();

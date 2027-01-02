@@ -13,10 +13,9 @@ public sealed class PackedPackageFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         string outputDirectory = _temp.CreateDirectory("package");
-        ProcessResult result = await PackagingTestSupport.RunAsync(
+        var result = await PackagingTestSupport.RunAsync(
             "dotnet",
-            new[]
-            {
+            [
                 "pack",
                 "RanaImageTool.csproj",
                 "-c",
@@ -26,7 +25,7 @@ public sealed class PackedPackageFixture : IAsyncLifetime
                 "-p:ContinuousIntegrationBuild=true",
                 "-p:TreatWarningsAsErrors=true",
                 "--nologo",
-            },
+            ],
             RepoRoot,
             new Dictionary<string, string?>
             {
@@ -37,7 +36,7 @@ public sealed class PackedPackageFixture : IAsyncLifetime
         Assert.True(result.ExitCode == 0, $"dotnet pack failed with exit {result.ExitCode}.\n{PackOutput}");
 
         string[] packages = Directory.GetFiles(outputDirectory, "*.nupkg");
-        Assert.Single(packages);
+        _ = Assert.Single(packages);
         PackagePath = packages[0];
         Assert.True(File.Exists(PackagePath));
     }

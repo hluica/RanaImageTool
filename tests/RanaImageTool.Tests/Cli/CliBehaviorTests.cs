@@ -44,13 +44,13 @@ public sealed class CliBehaviorTests
     public async Task UsageErrorsReturn2WithoutTouchingTheFileSystem()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("existing.jpg", "source");
+        _ = temp.CreateTextFile("existing.jpg", "source");
         string before = Snapshot(temp.Root);
 
         foreach (string[] invalid in InvalidInvocations)
         {
-            string[] args = invalid.Concat(["-p", temp.Root]).ToArray();
-            CliResult result = await CliTestHost.RunAsync(args);
+            string[] args = [.. invalid, "-p", temp.Root];
+            var result = await CliTestHost.RunAsync(args);
 
             Assert.Equal(2, result.ExitCode);
             Assert.Equal(string.Empty, result.StdOut);
@@ -73,7 +73,7 @@ public sealed class CliBehaviorTests
 
         foreach (string root in new[] { missing, notDirectory })
         {
-            CliResult result = await CliTestHost.RunAsync(["scan", "-p", root]);
+            var result = await CliTestHost.RunAsync(["scan", "-p", root]);
             Assert.Equal(1, result.ExitCode);
             Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
             Assert.DoesNotContain("Format", result.StdOut, StringComparison.Ordinal);
@@ -87,7 +87,7 @@ public sealed class CliBehaviorTests
     public async Task EmptyScanPrintsZeroTableAndWarning()
     {
         using var temp = new TempDirectory();
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("Format", result.StdOut, StringComparison.Ordinal);
@@ -107,7 +107,7 @@ public sealed class CliBehaviorTests
     public async Task QuietSuppressesInfoAndWarningButKeepsScanTable()
     {
         using var temp = new TempDirectory();
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root, "--quiet"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("Format", result.StdOut, StringComparison.Ordinal);
@@ -121,7 +121,7 @@ public sealed class CliBehaviorTests
     public async Task QuietDoesNotSuppressRootErrors()
     {
         using var temp = new TempDirectory();
-        CliResult result = await CliTestHost.RunAsync(["scan", "--quiet", "-p", temp.PathOf("missing")]);
+        var result = await CliTestHost.RunAsync(["scan", "--quiet", "-p", temp.PathOf("missing")]);
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.StdOut);
         Assert.Contains("[ERROR]", result.StdErr, StringComparison.Ordinal);
@@ -131,12 +131,12 @@ public sealed class CliBehaviorTests
     public async Task DefaultPathUsesTheCurrentWorkingDirectory()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("current.jpg", "fake");
+        _ = temp.CreateTextFile("current.jpg", "fake");
         string originalDirectory = Directory.GetCurrentDirectory();
         try
         {
             Directory.SetCurrentDirectory(temp.Root);
-            CliResult result = await CliTestHost.RunAsync(["scan", "--quiet"]);
+            var result = await CliTestHost.RunAsync(["scan", "--quiet"]);
             Assert.Equal(0, result.ExitCode);
             Assert.Contains("JPEG", result.StdOut, StringComparison.Ordinal);
             Assert.Matches(@"JPEG\s+1\s+0", result.StdOut);
@@ -151,11 +151,11 @@ public sealed class CliBehaviorTests
     public async Task NonTerminalOutputContainsNoAnsiControlSequences()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("image.jpg", "fake");
-        CliResult scan = await CliTestHost.RunAsync(["scan", "-p", temp.Root], terminal: false);
+        _ = temp.CreateTextFile("image.jpg", "fake");
+        var scan = await CliTestHost.RunAsync(["scan", "-p", temp.Root], terminal: false);
         CliTestHost.AssertNoAnsi(scan);
 
-        CliResult help = await CliTestHost.RunAsync(["--help"], terminal: false);
+        var help = await CliTestHost.RunAsync(["--help"], terminal: false);
         CliTestHost.AssertNoAnsi(help);
     }
 
@@ -174,10 +174,10 @@ public sealed class CliBehaviorTests
         using var temp = new TempDirectory();
         string name = OperatingSystem.IsWindows() ? "safe-root-name" : "root\u0001name";
         string root = Path.Combine(temp.Root, name);
-        Directory.CreateDirectory(root);
+        _ = Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, "x.jpg"), "fake");
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", root]);
+        var result = await CliTestHost.RunAsync(["scan", "-p", root]);
         Assert.Equal(0, result.ExitCode);
         Assert.DoesNotContain("\u0001", result.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("\u0001", result.StdErr, StringComparison.Ordinal);
@@ -191,12 +191,12 @@ public sealed class CliBehaviorTests
     public async Task PreCanceledTokenReturns130WithoutTouchingFiles()
     {
         using var temp = new TempDirectory();
-        temp.CreateTextFile("image.jpg", "fake");
+        _ = temp.CreateTextFile("image.jpg", "fake");
         string before = Snapshot(temp.Root);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        CliResult result = await CliTestHost.RunAsync(["scan", "-p", temp.Root], cts.Token);
+        var result = await CliTestHost.RunAsync(["scan", "-p", temp.Root], cts.Token);
         Assert.Equal(130, result.ExitCode);
         Assert.Contains("[CANCELLED]", result.StdErr, StringComparison.Ordinal);
         Assert.Equal(string.Empty, result.StdOut);

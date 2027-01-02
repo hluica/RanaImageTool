@@ -11,8 +11,8 @@ namespace RanaImageTool.Scanning;
 /// </summary>
 public sealed class FileTreeWalker : IFileTreeWalker
 {
-    private const string TransactionPrefix = ".rana-image-tool-txn-";
-    private const int MaximumRootLinkHops = 128;
+    private const string TRANSACTION_PREFIX = ".rana-image-tool-txn-";
+    private const int MAXIMUM_ROOT_LINK_HOPS = 128;
 
     private static readonly EnumerationOptions ChildEnumerationOptions = new()
     {
@@ -34,7 +34,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
         cancellationToken.ThrowIfCancellationRequested();
 
         var result = new TraversalResult();
-        var requested = rootPath;
+        string? requested = rootPath;
         string? fullRoot = null;
         try
         {
@@ -81,7 +81,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
         result.RootPath = resolvedRoot;
 
         string rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(resolvedRoot));
-        if (rootName.StartsWith(TransactionPrefix, StringComparison.Ordinal))
+        if (rootName.StartsWith(TRANSACTION_PREFIX, StringComparison.Ordinal))
         {
             result.StaleTransactionDirectories.Add(resolvedRoot);
             return result;
@@ -99,9 +99,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
             List<FileSystemInfo> entries;
             try
             {
-                entries = new DirectoryInfo(directory)
-                    .EnumerateFileSystemInfos("*", ChildEnumerationOptions)
-                    .ToList();
+                entries = [.. new DirectoryInfo(directory).EnumerateFileSystemInfos("*", ChildEnumerationOptions)];
             }
             catch (Exception ex) when (IsRecoverableException(ex))
             {
@@ -121,7 +119,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
             var ordered = BuildOrderedEntries(entries, directory, result, unreadable);
             var childDirectories = new List<string>();
 
-            foreach ((string fullPath, FileSystemInfo entry) in ordered)
+            foreach ((string fullPath, var entry) in ordered)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 FileAttributes attributes;
@@ -144,7 +142,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
                 }
 
                 bool isDirectory = (attributes & FileAttributes.Directory) != 0;
-                if (isDirectory && entry.Name.StartsWith(TransactionPrefix, StringComparison.Ordinal))
+                if (isDirectory && entry.Name.StartsWith(TRANSACTION_PREFIX, StringComparison.Ordinal))
                 {
                     AddUnique(result.StaleTransactionDirectories, fullPath);
                     continue;
@@ -206,7 +204,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
         HashSet<string> unreadable)
     {
         var ordered = new List<(string FullPath, FileSystemInfo Entry)>(entries.Count);
-        foreach (FileSystemInfo entry in entries)
+        foreach (var entry in entries)
         {
             try
             {
@@ -238,9 +236,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
             List<FileSystemInfo> entries;
             try
             {
-                entries = new DirectoryInfo(directory)
-                    .EnumerateFileSystemInfos("*", ChildEnumerationOptions)
-                    .ToList();
+                entries = [.. new DirectoryInfo(directory).EnumerateFileSystemInfos("*", ChildEnumerationOptions)];
             }
             catch (Exception ex) when (IsRecoverableException(ex))
             {
@@ -250,7 +246,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
 
             var ordered = BuildOrderedEntries(entries, directory, result, unreadable);
             var childDirectories = new List<string>();
-            foreach ((string fullPath, FileSystemInfo entry) in ordered)
+            foreach ((string fullPath, var entry) in ordered)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 FileAttributes attributes;
@@ -270,7 +266,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
                 if ((attributes & FileAttributes.Directory) == 0)
                     continue;
 
-                if (entry.Name.StartsWith(TransactionPrefix, StringComparison.Ordinal))
+                if (entry.Name.StartsWith(TRANSACTION_PREFIX, StringComparison.Ordinal))
                 {
                     AddUnique(result.StaleTransactionDirectories, fullPath);
                     continue;
@@ -290,7 +286,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
         string current = fullRoot;
         var seen = new HashSet<string>(IsCaseInsensitivePlatform ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
-        for (int hop = 0; hop <= MaximumRootLinkHops; hop++)
+        for (int hop = 0; hop <= MAXIMUM_ROOT_LINK_HOPS; hop++)
         {
             if (!seen.Add(current))
             {
@@ -299,7 +295,7 @@ public sealed class FileTreeWalker : IFileTreeWalker
             }
 
             var info = new DirectoryInfo(current);
-            string? target = null;
+            string? target;
             try
             {
                 target = info.LinkTarget;

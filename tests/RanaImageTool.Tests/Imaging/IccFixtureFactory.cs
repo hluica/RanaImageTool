@@ -6,7 +6,7 @@ namespace RanaImageTool.Tests.Imaging;
 internal static class IccFixtureFactory
 {
     // Standard sRGB IEC61966-2.1 profile embedded as text and decoded at test runtime.
-    private const string SrgbProfileBase64 =
+    private const string SRGB_PROFILE_BASE64 =
         "AAAMSExpbm8CEAAAbW50clJHQiBYWVogB84AAgAJAAYAMQAAYWNzcE1TRlQAAAAASUVDIHNSR0IAAAAAAAAAAAAAAAAAAPbWAAEA" +
         "AAAA0y1IUCAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARY3BydAAAAVAAAAAzZGVzYwAA" +
         "AYQAAABsd3RwdAAAAfAAAAAUYmtwdAAAAgQAAAAUclhZWgAAAhgAAAAUZ1hZWgAAAiwAAAAUYlhZWgAAAkAAAAAUZG1uZAAAAlQA" +
@@ -50,12 +50,12 @@ internal static class IccFixtureFactory
         "2WzZ8dp22vvbgNwF3IrdEN2W3hzeot8p36/gNuC94UThzOJT4tvjY+Pr5HPk/OWE5g3mlucf56noMui86Ubp0Opb6uXrcOv77Ibt" +
         "Ee2c7ijutO9A78zwWPDl8XLx//KM8xnzp/Q09ML1UPXe9m32+/eK+Bn4qPk4+cf6V/rn+3f8B/yY/Sn9uv5L/tz/bf//";
 
-    public static byte[] SrgbProfile() => Convert.FromBase64String(SrgbProfileBase64);
+    public static byte[] SrgbProfile() => Convert.FromBase64String(SRGB_PROFILE_BASE64);
 
     public static byte[] AddToJpeg(byte[] jpeg, byte[] icc)
     {
         byte[] payload = new byte[12 + 2 + icc.Length];
-        Encoding.ASCII.GetBytes("ICC_PROFILE\0", payload.AsSpan(0, 12));
+        _ = Encoding.ASCII.GetBytes("ICC_PROFILE\0", payload.AsSpan(0, 12));
         payload[12] = 1;
         payload[13] = 1;
         Array.Copy(icc, 0, payload, 14, icc.Length);
@@ -77,9 +77,10 @@ internal static class IccFixtureFactory
 
     public static byte[] ReadPngIcc(ImageTestInspector.PngInfo png)
     {
-        ImageTestInspector.PngChunk chunk = png.Chunks.First(candidate => candidate.Type == "iCCP");
+        var chunk = png.Chunks.First(candidate => candidate.Type == "iCCP");
         int zero = Array.IndexOf(chunk.Data, (byte)0);
-        if (zero < 0 || zero + 2 > chunk.Data.Length) throw new InvalidDataException("Malformed iCCP chunk.");
+        if (zero < 0 || zero + 2 > chunk.Data.Length)
+            throw new InvalidDataException("Malformed iCCP chunk.");
         using var input = new MemoryStream(chunk.Data, zero + 2, chunk.Data.Length - zero - 2);
         using var zlib = new ZLibStream(input, CompressionMode.Decompress);
         using var output = new MemoryStream();
@@ -89,7 +90,7 @@ internal static class IccFixtureFactory
 
     public static bool JpegContainsIcc(byte[] jpeg, byte[] icc)
     {
-        ImageTestInspector.JpegInfo info = ImageTestInspector.InspectJpeg(jpeg);
+        var info = ImageTestInspector.InspectJpeg(jpeg);
         return info.Segments.Any(segment =>
             segment.Marker == 0xE2
             && segment.Payload.Length == 14 + icc.Length

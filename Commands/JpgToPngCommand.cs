@@ -18,8 +18,8 @@ public sealed class JpgToPngCommand(BatchProcessor batchProcessor) : AsyncComman
 
     private async Task<int> ExecuteCoreAsync(ImageCommandSettings settings, CancellationToken cancellationToken)
     {
-        BatchOptions options = WebpToPngCommand.ToOptions(settings) with { Kind = CommandKind.Convert };
-        BatchSummary summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
+        var options = WebpToPngCommand.ToOptions(settings) with { Kind = CommandKind.Convert };
+        var summary = await _batchProcessor.ExecuteAsync(options, cancellationToken).ConfigureAwait(false);
         return summary.ExitCode;
     }
 }

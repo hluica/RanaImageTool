@@ -73,7 +73,7 @@ internal static class JpegCodec
 
             if (marker == 0x00)
                 throw new ImageValidationException("Invalid JPEG marker.");
-            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
+            if (marker is 0x01 or (>= 0xD0 and <= 0xD7))
                 continue;
             if (marker == 0xD8)
                 throw new ImageValidationException("Unexpected duplicate JPEG SOI marker.");
@@ -157,7 +157,7 @@ internal static class JpegCodec
                 throw new ImageValidationException("Invalid JPEG marker.");
             if (marker == 0x01)
                 continue;
-            if (marker >= 0xD0 && marker <= 0xD7)
+            if (marker is >= 0xD0 and <= 0xD7)
                 throw new ImageValidationException("JPEG restart marker appeared outside entropy data.");
             if (marker == 0xD8)
                 throw new ImageValidationException("Unexpected duplicate JPEG SOI marker.");
@@ -188,7 +188,7 @@ internal static class JpegCodec
             }
 
             byte[]? payload = null;
-            if (marker == 0xE0 || marker == 0xE1)
+            if (marker is 0xE0 or 0xE1)
             {
                 payload = new byte[payloadLength];
                 StreamIo.ReadExactly(stream, payload);
@@ -226,13 +226,13 @@ internal static class JpegCodec
             position = segmentEnd;
         }
 
-        if (!sawSof)
-            throw new ImageValidationException("JPEG SOF segment was not found.");
-        if (!sawSos)
-            throw new ImageValidationException("JPEG SOS segment was not found.");
-        if (inspection.Width <= 0 || inspection.Height <= 0)
-            throw new ImageValidationException("JPEG dimensions are invalid.");
-        return inspection;
+        return !sawSof
+            ? throw new ImageValidationException("JPEG SOF segment was not found.")
+            : !sawSos
+            ? throw new ImageValidationException("JPEG SOS segment was not found.")
+            : inspection.Width <= 0 || inspection.Height <= 0
+            ? throw new ImageValidationException("JPEG dimensions are invalid.")
+            : inspection;
     }
 
     private static void ScanEntropy(Stream stream, long start, long fileLength, CancellationToken cancellationToken)
@@ -258,7 +258,7 @@ internal static class JpegCodec
 
             if (marker == 0x00)
                 continue;
-            if (marker >= 0xD0 && marker <= 0xD7)
+            if (marker is >= 0xD0 and <= 0xD7)
                 continue;
             if (marker == 0xD9)
             {
@@ -301,7 +301,7 @@ internal static class JpegCodec
         if (units is 1 or 2 && x > 0 && x == y)
         {
             double ppi = units == 1 ? x : x / 2.54;
-            if (ppi >= 1 && ppi <= 65535)
+            if (ppi is >= 1 and <= 65535)
                 inspection.JfifPpi = ppi;
         }
     }
@@ -317,7 +317,7 @@ internal static class JpegCodec
         inspection.ExifTiff = tiff;
         try
         {
-            TiffDocument document = TiffDocument.Parse(tiff);
+            var document = TiffDocument.Parse(tiff);
             inspection.ExifParsed = true;
             inspection.Orientation = document.Orientation;
             inspection.ExifPpi = document.ResolutionPpi;
@@ -337,7 +337,7 @@ internal static class JpegCodec
         int targetPpi,
         CancellationToken cancellationToken)
     {
-        JpegInspection inspection = Inspect(input, cancellationToken);
+        var inspection = Inspect(input, cancellationToken);
         bool hasUsableExif = inspection.HasExif && inspection.ExifParsed && inspection.ExifTiff is not null;
 
         input.Position = 0;
@@ -350,7 +350,7 @@ internal static class JpegCodec
         byte[] tiffForNewExif = needsNewExif ? TiffDocument.CreateWithResolution(targetPpi) : [];
 
         byte[] copyBuffer = new byte[65536];
-        foreach (JpegHeaderSegment segment in inspection.Segments)
+        foreach (var segment in inspection.Segments)
         {
             cancellationToken.ThrowIfCancellationRequested();
             bool isJfif = segment.Marker == 0xE0 && segment.Payload is not null &&
@@ -363,7 +363,7 @@ internal static class JpegCodec
 
             if (isJfif)
             {
-                byte[] payload = segment.Payload!.ToArray();
+                byte[] payload = [.. segment.Payload!];
                 if (payload.Length < 12)
                     throw new ImageValidationException("JPEG JFIF APP0 segment is truncated.");
                 payload[7] = 0;
@@ -385,9 +385,7 @@ internal static class JpegCodec
             {
                 if (!exifWritten && hasUsableExif)
                 {
-                    byte[]? rewritten = TiffDocument.Rewrite(inspection.ExifTiff!, targetPpi, preserveValidOrientation: true);
-                    if (rewritten is null)
-                        throw new ImageValidationException("JPEG EXIF metadata rewrite failed.");
+                    byte[]? rewritten = TiffDocument.Rewrite(inspection.ExifTiff!, targetPpi, preserveValidOrientation: true) ?? throw new ImageValidationException("JPEG EXIF metadata rewrite failed.");
                     await WriteExifAsync(output, rewritten, cancellationToken).ConfigureAwait(false);
                     exifWritten = true;
                 }
@@ -438,7 +436,7 @@ internal static class JpegCodec
 
     public static byte[] NeutralizeJfifForValidation(byte[] payload)
     {
-        byte[] copy = payload.ToArray();
+        byte[] copy = [.. payload];
         if (copy.Length < 12)
             throw new ImageValidationException("JPEG JFIF APP0 segment is truncated.");
         copy[7] = 0;
